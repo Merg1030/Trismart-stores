@@ -26,6 +26,10 @@
             --purple:    #7c3aed;
             --danger:    #ef4444;
             --marketing: #7c3aed;
+            --local:     #1e40af;
+            --local-bg:  #dbeafe;
+            --china:     #b91c1c;
+            --china-bg:  #fee2e2;
             --radius:    10px;
             --radius-lg: 14px;
             --shadow:    0 2px 12px rgba(67,97,238,0.08);
@@ -148,6 +152,22 @@
             box-shadow: 0 1px 3px rgba(67,97,238,0.3);
         }
 
+        /* Source filter buttons */
+        .src-filter-group {
+            display: flex; gap: 3px;
+            background: var(--bg3); border: 1.5px solid var(--border2);
+            border-radius: 8px; padding: 3px;
+        }
+        .src-filter-btn {
+            padding: 5px 10px; border: none; border-radius: 6px;
+            font-size: 0.68rem; font-weight: 700; cursor: pointer;
+            background: transparent; color: var(--text-fade);
+            transition: all 0.15s; white-space: nowrap;
+        }
+        .src-filter-btn.active-all { background: var(--blue); color: white; }
+        .src-filter-btn.active-local { background: var(--local); color: white; }
+        .src-filter-btn.active-china { background: var(--china); color: white; }
+
         .week-picker {
             display: none; align-items: center; gap: 6px;
         }
@@ -197,16 +217,16 @@
         .fbtn-reset { background: rgba(239,68,68,0.07); color: var(--danger); border: 1.5px solid rgba(239,68,68,0.2); }
         .fbtn-reset:hover { background: rgba(239,68,68,0.14); border-color: var(--danger); }
 
-        /* KPI ROW */
+        /* KPI ROW - now with 6 cards (2 rows on wide, 3 cols each) */
         .kpi-row {
             flex-shrink: 0;
-            display: grid; grid-template-columns: repeat(4, 1fr);
-            gap: 10px; padding: 10px 16px;
+            display: grid; grid-template-columns: repeat(6, 1fr);
+            gap: 8px; padding: 10px 16px;
             background: var(--bg); border-bottom: 1px solid var(--border);
         }
         .kpi-card {
             background: var(--bg2); border: 1px solid var(--border);
-            border-radius: var(--radius-lg); padding: 11px 14px;
+            border-radius: var(--radius-lg); padding: 9px 11px;
             position: relative; overflow: hidden;
             box-shadow: var(--shadow);
         }
@@ -219,12 +239,20 @@
         .k2 { border-top: 2px solid var(--green); }  .k2::before { background: var(--green); }
         .k3 { border-top: 2px solid var(--orange); } .k3::before { background: var(--orange); }
         .k4 { border-top: 2px solid var(--purple); } .k4::before { background: var(--purple); }
-        .kpi-lbl { font-size: 0.58rem; font-weight: 800; color: var(--text-fade); text-transform: uppercase; letter-spacing: 0.09em; margin-bottom: 4px; }
-        .kpi-val { font-size: 1.1rem; font-weight: 800; color: var(--text); font-family: 'DM Mono', monospace; letter-spacing: -0.3px; line-height: 1; }
+        .k5 { border-top: 2px solid var(--local); }  .k5::before { background: var(--local); }
+        .k6 { border-top: 2px solid var(--china); }  .k6::before { background: var(--china); }
+        .kpi-lbl { font-size: 0.55rem; font-weight: 800; color: var(--text-fade); text-transform: uppercase; letter-spacing: 0.09em; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .kpi-val { font-size: 0.98rem; font-weight: 800; color: var(--text); font-family: 'DM Mono', monospace; letter-spacing: -0.3px; line-height: 1; }
         .k1 .kpi-val { color: var(--blue); }
         .k2 .kpi-val { color: var(--green); }
         .k3 .kpi-val { color: var(--orange); }
         .k4 .kpi-val { color: var(--purple); }
+        .k5 .kpi-val { color: var(--local); }
+        .k6 .kpi-val { color: var(--china); }
+
+        @media (max-width: 1100px) {
+            .kpi-row { grid-template-columns: repeat(3, 1fr); }
+        }
 
         /* TABLE */
         .table-panel {
@@ -251,7 +279,7 @@
 
         .table-scroll { flex: 1; overflow-y: auto; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 
-        table { width: 100%; border-collapse: collapse; min-width: 780px; }
+        table { width: 100%; border-collapse: collapse; min-width: 880px; }
         thead th {
             background: #f8f9ff; color: var(--text-fade);
             font-size: 0.58rem; font-weight: 800; text-transform: uppercase;
@@ -282,12 +310,16 @@
             font-size: 0.6rem; font-weight: 700;
             padding: 1px 6px; border-radius: 4px;
         }
-        .branch-tag.marketing {
-            background: #f3e5f5; color: var(--marketing);
+        .branch-tag.marketing { background: #f3e5f5; color: var(--marketing); }
+        .branch-tag.branch    { background: #eef2ff; color: var(--blue); }
+
+        .src-badge {
+            font-size: 0.58rem; font-weight: 700;
+            padding: 1px 7px; border-radius: 10px;
+            display: inline-block; white-space: nowrap;
         }
-        .branch-tag.branch {
-            background: #eef2ff; color: var(--blue);
-        }
+        .src-badge.local { background: var(--local-bg); color: var(--local); }
+        .src-badge.china { background: var(--china-bg); color: var(--china); }
 
         /* RIGHT PANEL */
         .right-panel {
@@ -300,16 +332,18 @@
             flex-shrink: 0; padding: 12px;
             display: flex; flex-direction: column; gap: 10px;
             border-bottom: 1px solid var(--border);
+            overflow-y: auto;
+            max-height: 60%;
         }
         .chart-card {
             background: var(--bg3); border: 1px solid var(--border);
             border-radius: var(--radius); padding: 10px;
             position: relative;
         }
-        .chart-hdr { 
-            font-size: 0.65rem; font-weight: 800; color: var(--text-fade); 
-            text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px; 
-            display: flex; align-items: center; gap: 6px; 
+        .chart-hdr {
+            font-size: 0.65rem; font-weight: 800; color: var(--text-fade);
+            text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px;
+            display: flex; align-items: center; gap: 6px;
         }
         .chart-hdr i { color: var(--blue); }
         .chart-wrap { position: relative; height: 130px; }
@@ -349,6 +383,8 @@
         .ci-bad     { background: rgba(239,68,68,0.1);   color: var(--danger); }
         .ci-info    { background: rgba(67,97,238,0.1);   color: var(--blue); }
         .ci-great   { background: rgba(124,58,237,0.1);  color: var(--purple); }
+        .ci-local   { background: var(--local-bg);       color: var(--local); }
+        .ci-china   { background: var(--china-bg);       color: var(--china); }
 
         .comment-body .ctag {
             font-size: 0.58rem; font-weight: 800; text-transform: uppercase;
@@ -359,6 +395,8 @@
         .tag-bad   { color: var(--danger); }
         .tag-info  { color: var(--blue); }
         .tag-great { color: var(--purple); }
+        .tag-local { color: var(--local); }
+        .tag-china { color: var(--china); }
 
         .comment-body p {
             font-size: 0.72rem; color: var(--text-fade); line-height: 1.5;
@@ -481,6 +519,13 @@
                     <input type="number" id="yearFilter" min="2020" max="2030" step="1" value="2026" style="width:80px;" title="Enter year">
                 </div>
 
+                <!-- NEW: Source filter -->
+                <div class="src-filter-group" title="Filter by product source">
+                    <button class="src-filter-btn active-all" data-src="all" onclick="setSourceFilter('all')">All Src</button>
+                    <button class="src-filter-btn" data-src="local" onclick="setSourceFilter('local')">🇿🇲 Local</button>
+                    <button class="src-filter-btn" data-src="china" onclick="setSourceFilter('china')">🇨🇳 China</button>
+                </div>
+
                 <select class="ctrl-select" id="branchSelect">
                     <option value="">All Branches</option>
                     <option value="marketing">📢 Marketing Department</option>
@@ -500,6 +545,8 @@
                 <div class="kpi-card k2"><div class="kpi-lbl">Total Profit</div><div class="kpi-val" id="kpiProfit">K 0.00</div></div>
                 <div class="kpi-card k3"><div class="kpi-lbl">Qty Sold</div><div class="kpi-val" id="kpiQty">0</div></div>
                 <div class="kpi-card k4"><div class="kpi-lbl">Margin</div><div class="kpi-val" id="kpiMargin">0%</div></div>
+                <div class="kpi-card k5"><div class="kpi-lbl">🇿🇲 Local Sales</div><div class="kpi-val" id="kpiLocal">K 0.00</div></div>
+                <div class="kpi-card k6"><div class="kpi-lbl">🇨🇳 China Sales</div><div class="kpi-val" id="kpiChina">K 0.00</div></div>
             </div>
 
             <div class="table-panel">
@@ -516,6 +563,7 @@
                             <tr>
                                 <th>Date</th>
                                 <th>Branch</th>
+                                <th>Src</th>
                                 <th>Code</th>
                                 <th>Product</th>
                                 <th>Unit Price</th>
@@ -527,7 +575,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr><td colspan="10" class="no-data"><i class="fas fa-spinner fa-spin"></i>Loading…</td></tr>
+                            <tr><td colspan="11" class="no-data"><i class="fas fa-spinner fa-spin"></i>Loading…</td></tr>
                         </tbody>
                         <tfoot></tfoot>
                     </table>
@@ -542,6 +590,11 @@
                     <div class="chart-hdr"><i class="fas fa-chart-bar"></i> Sales by Product</div>
                     <button class="expand-btn" onclick="openFullscreen('salesChart')"><i class="fas fa-expand"></i></button>
                     <div class="chart-wrap"><canvas id="salesChart"></canvas></div>
+                </div>
+                <div class="chart-card" id="sourceChartCard">
+                    <div class="chart-hdr"><i class="fas fa-globe"></i> Sales by Source</div>
+                    <button class="expand-btn" onclick="openFullscreen('sourceChart')"><i class="fas fa-expand"></i></button>
+                    <div class="chart-wrap"><canvas id="sourceChart"></canvas></div>
                 </div>
                 <div class="chart-card" id="branchChartCard">
                     <div class="chart-hdr"><i class="fas fa-chart-pie"></i> Profit by Branch</div>
@@ -605,8 +658,9 @@
     Chart.defaults.font.size    = 10;
 
     let allData = [], displayedData = [];
-    let salesChart, branchChart, fsChartInstance;
+    let salesChart, branchChart, sourceChart, fsChartInstance;
     let currentFilterType = 'day';
+    let currentSourceFilter = 'all';
     let currentWeekOffset = 0;
     let unsubSales = null, unsubMarketing = null;
     let restockHistory = [];
@@ -616,6 +670,8 @@
         'rgba(245,158,11,0.75)', 'rgba(124,58,237,0.75)', 'rgba(247,37,133,0.75)',
         'rgba(239,68,68,0.75)', 'rgba(14,165,233,0.75)'
     ];
+    const LOCAL_COLOR = 'rgba(30,64,175,0.8)';
+    const CHINA_COLOR = 'rgba(185,28,28,0.8)';
 
     function fmt(n) {
         return 'K ' + Math.abs(Number(n)).toLocaleString(undefined, { minimumFractionDigits:2, maximumFractionDigits:2 });
@@ -650,7 +706,7 @@
         const startDate = new Date(range.start);
         const endDate = new Date(range.end);
         const formatOptions = { day: 'numeric', month: 'short' };
-        document.getElementById('weekRangeDisplay').textContent = 
+        document.getElementById('weekRangeDisplay').textContent =
             `${startDate.toLocaleDateString('en-GB', formatOptions)} - ${endDate.toLocaleDateString('en-GB', formatOptions)}`;
     }
 
@@ -663,17 +719,29 @@
     window.setFilterType = function(type) {
         currentFilterType = type;
         currentWeekOffset = 0;
-        
+
         document.querySelectorAll('.filter-type-btn').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.filter === type);
         });
-        
+
         document.getElementById('dayPicker').style.display = type === 'day' ? 'flex' : 'none';
         document.getElementById('weekPicker').classList.toggle('show', type === 'week');
         document.getElementById('monthPicker').style.display = type === 'month' ? 'flex' : 'none';
         document.getElementById('yearPicker').style.display = type === 'year' ? 'flex' : 'none';
-        
+
         if (type === 'week') updateWeekDisplay();
+        apply();
+    };
+
+    // NEW: source filter
+    window.setSourceFilter = function(src) {
+        currentSourceFilter = src;
+        document.querySelectorAll('.src-filter-btn').forEach(btn => {
+            btn.classList.remove('active-all', 'active-local', 'active-china');
+            if (btn.dataset.src === src) {
+                btn.classList.add('active-' + src);
+            }
+        });
         apply();
     };
 
@@ -699,10 +767,6 @@
                 const s = doc.data();
                 branchSales.push({ ...s, source: 'branch', id: doc.id });
             });
-            // Merge with marketing
-            if (unsubMarketing) {
-                // We'll combine in the marketing listener
-            }
             combineAndProcess(branchSales);
         }, err => console.error('Sales error:', err));
 
@@ -712,9 +776,9 @@
             const marketingSales = [];
             snap.forEach(doc => {
                 const s = doc.data();
-                marketingSales.push({ 
-                    ...s, 
-                    source: 'marketing', 
+                marketingSales.push({
+                    ...s,
+                    source: 'marketing',
                     id: doc.id,
                     branchId: s.sourceWarehouse || 'marketing',
                     branchDisplay: '📢 Marketing'
@@ -734,15 +798,12 @@
             pendingBranchSales = newData;
         }
 
-        // Only process when both are loaded
         if (!pendingBranchSales.length && !pendingMarketingSales.length) {
-            // Still loading
             return;
         }
 
-        // Combine
         const allSales = [...pendingBranchSales, ...pendingMarketingSales];
-        
+
         const rows = [];
         const branchSet = new Set();
 
@@ -754,14 +815,20 @@
                 const netSales = grossSales - discount;
                 const totalCost = cost * s.quantity;
                 const profit = netSales - totalCost;
-                
-                const branchDisplay = s.source === 'marketing' ? '📢 Marketing' : (s.branchId || 'Unknown');
-                
+
+                // NEW: normalize source. Sale records save source as 'local'/'china'.
+                // Marketing sales may not have it — default to 'local'.
+                const itemSource = (s.source === 'marketing')
+                    ? 'local'
+                    : ((s.productSource || s.itemSource || s.sourceItem || s.origin || s.source || 'local') + '').toLowerCase();
+                const normalizedSource = (itemSource === 'china') ? 'china' : 'local';
+
                 rows.push({
                     date:       s.date || '',
                     branch:     s.source === 'marketing' ? '📢 Marketing' : (s.branchId || 'Unknown'),
                     branchId:   s.source === 'marketing' ? 'marketing' : (s.branchId || 'Unknown'),
                     source:     s.source || 'branch',
+                    itemSource: normalizedSource,
                     code:       s.code || '',
                     name:       s.name || '',
                     unitPrice:  s.price,
@@ -779,31 +846,30 @@
 
         allData = rows.sort((a,b) => new Date(a.date) - new Date(b.date));
         buildBranchFilter(branchSet);
-        
+
         const today = new Date().toISOString().split('T')[0];
         document.getElementById('dayFilter').value = today;
         document.getElementById('monthFilter').value = new Date().toISOString().substring(0,7);
         document.getElementById('yearFilter').value = new Date().getFullYear();
-        
+
         apply();
     }
 
     function buildBranchFilter(set) {
         const sel = document.getElementById('branchSelect');
         sel.innerHTML = '<option value="">All Branches</option>';
-        // Add Marketing first
         const hasMarketing = [...set].some(b => b === '📢 Marketing');
         if (hasMarketing) {
-            const o = document.createElement('option'); 
-            o.value = 'marketing'; 
+            const o = document.createElement('option');
+            o.value = 'marketing';
             o.textContent = '📢 Marketing Department';
             sel.appendChild(o);
         }
         set.forEach(b => {
             if (b !== '📢 Marketing') {
-                const o = document.createElement('option'); 
-                o.value = b; 
-                o.textContent = b; 
+                const o = document.createElement('option');
+                o.value = b;
+                o.textContent = b;
                 sel.appendChild(o);
             }
         });
@@ -811,7 +877,7 @@
 
     function apply() {
         let filtered = [...allData];
-        
+
         if (currentFilterType === 'day') {
             const day = document.getElementById('dayFilter').value;
             if (day) filtered = filtered.filter(r => r.date === day);
@@ -826,7 +892,7 @@
             const year = document.getElementById('yearFilter').value;
             if (year) filtered = filtered.filter(r => r.date && r.date.startsWith(year));
         }
-        
+
         const branch = document.getElementById('branchSelect').value;
         if (branch) {
             if (branch === 'marketing') {
@@ -835,7 +901,12 @@
                 filtered = filtered.filter(r => r.branchId === branch && r.source !== 'marketing');
             }
         }
-        
+
+        // NEW: source filter
+        if (currentSourceFilter !== 'all') {
+            filtered = filtered.filter(r => r.itemSource === currentSourceFilter);
+        }
+
         const search = document.getElementById('searchInput').value.trim().toLowerCase();
         if (search) {
             filtered = filtered.filter(r =>
@@ -844,7 +915,7 @@
                 r.branch.toLowerCase().includes(search)
             );
         }
-        
+
         displayedData = filtered;
         renderTable(filtered);
         updateKPIs(filtered);
@@ -858,25 +929,33 @@
         document.getElementById('rowBadge').textContent = `${data.length} row${data.length !== 1 ? 's' : ''}`;
 
         if (!data.length) {
-            tbody.innerHTML = `<tr><td colspan="10" class="no-data"><i class="fas fa-inbox"></i> No data for selected filters</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="11" class="no-data"><i class="fas fa-inbox"></i> No data for selected filters</td></tr>`;
             tfoot.innerHTML = '';
             return;
         }
 
         let qty = 0, netSales = 0, totalProfit = 0, totalDiscount = 0;
+        let localSales = 0, chinaSales = 0, localProfit = 0, chinaProfit = 0;
         tbody.innerHTML = '';
         data.forEach(d => {
             qty += d.quantity;
             netSales += d.netSales;
             totalProfit += d.profit;
             totalDiscount += d.discount;
+            if (d.itemSource === 'china') { chinaSales += d.netSales; chinaProfit += d.profit; }
+            else { localSales += d.netSales; localProfit += d.profit; }
+
             const profitClass = d.profit >= 0 ? 'profit-pos' : 'profit-neg';
             const branchClass = d.source === 'marketing' ? 'branch-tag marketing' : 'branch-tag branch';
+            const srcBadge = d.itemSource === 'china'
+                ? '<span class="src-badge china">🇨🇳 China</span>'
+                : '<span class="src-badge local">🇿🇲 Local</span>';
             const tr = document.createElement('tr');
             if (d.source === 'marketing') tr.style.background = '#faf5ff';
             tr.innerHTML = `
                 <td class="mono">${d.date}</td>
                 <td><span class="${branchClass}">${d.branch}</span></td>
+                <td>${srcBadge}</td>
                 <td><span class="code-chip">${d.code}</span></td>
                 <td style="font-weight:600;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${d.name}</td>
                 <td class="mono">${fmt(d.unitPrice)}</td>
@@ -888,41 +967,61 @@
             `;
             tbody.appendChild(tr);
         });
-        const margin = netSales > 0 ? (totalProfit / netSales * 100).toFixed(1) : 0;
         tfoot.innerHTML = `
             <tr class="totals-row">
-                <td colspan="5" style="font-size:0.6rem;text-transform:uppercase;letter-spacing:0.1em;">Totals</td>
+                <td colspan="6" style="font-size:0.6rem;text-transform:uppercase;letter-spacing:0.1em;">Totals</td>
                 <td>${qty}</td>
                 <td>${fmt(totalDiscount)}</td>
                 <td>${fmt(netSales)}</td>
                 <td>${fmt(netSales - totalProfit)}</td>
                 <td>${fmt(totalProfit)}</td>
             </tr>
+            <tr class="totals-row" style="background:rgba(30,64,175,0.04) !important;">
+                <td colspan="8" style="color:var(--local);">🇿🇲 Local subtotal</td>
+                <td style="color:var(--local);">${fmt(localSales)}</td>
+                <td style="color:var(--local);">—</td>
+                <td style="color:var(--local);">${fmt(localProfit)}</td>
+            </tr>
+            <tr class="totals-row" style="background:rgba(185,28,28,0.04) !important;">
+                <td colspan="8" style="color:var(--china);">🇨🇳 China subtotal</td>
+                <td style="color:var(--china);">${fmt(chinaSales)}</td>
+                <td style="color:var(--china);">—</td>
+                <td style="color:var(--china);">${fmt(chinaProfit)}</td>
+            </tr>
         `;
     }
 
     function updateKPIs(data) {
         let qty = 0, netSales = 0, profit = 0;
-        data.forEach(d => { 
-            qty += d.quantity; 
-            netSales += d.netSales; 
-            profit += d.profit; 
+        let localSales = 0, chinaSales = 0;
+        data.forEach(d => {
+            qty += d.quantity;
+            netSales += d.netSales;
+            profit += d.profit;
+            if (d.itemSource === 'china') chinaSales += d.netSales;
+            else localSales += d.netSales;
         });
         const margin = netSales > 0 ? (profit / netSales * 100).toFixed(1) : 0;
         document.getElementById('kpiSales').textContent  = fmt(netSales);
         document.getElementById('kpiProfit').textContent = fmt(profit);
         document.getElementById('kpiQty').textContent    = qty.toLocaleString();
         document.getElementById('kpiMargin').textContent = `${margin}%`;
+        document.getElementById('kpiLocal').textContent  = fmt(localSales);
+        document.getElementById('kpiChina').textContent  = fmt(chinaSales);
     }
 
     function buildCharts(data) {
         if (salesChart)  { salesChart.destroy();  salesChart  = null; }
         if (branchChart) { branchChart.destroy(); branchChart = null; }
+        if (sourceChart) { sourceChart.destroy(); sourceChart = null; }
 
         const byProd = {}, byBranch = {};
+        let localSales = 0, chinaSales = 0;
         data.forEach(d => {
             byProd[d.name]     = (byProd[d.name]     || 0) + d.netSales;
             byBranch[d.branch] = (byBranch[d.branch] || 0) + d.profit;
+            if (d.itemSource === 'china') chinaSales += d.netSales;
+            else localSales += d.netSales;
         });
 
         const salesCtx = document.getElementById('salesChart').getContext('2d');
@@ -939,6 +1038,25 @@
                     x: { ticks: { font:{size:9}, maxRotation:30, maxTicksLimit:6 }, grid: { display:false } },
                     y: { ticks: { callback: v => 'K'+(v>=1000?(v/1000).toFixed(0)+'k':v), font:{size:9} } }
                 }
+            }
+        });
+
+        // NEW: source chart
+        const sourceCtx = document.getElementById('sourceChart').getContext('2d');
+        sourceChart = new Chart(sourceCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['🇿🇲 Local', '🇨🇳 China'],
+                datasets: [{
+                    data: [localSales, chinaSales],
+                    backgroundColor: [LOCAL_COLOR, CHINA_COLOR],
+                    borderColor: '#fff',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false, cutout: '58%',
+                plugins: { legend: { position:'bottom', labels:{ font:{size:9}, padding:6, boxWidth:8 } } }
             }
         });
 
@@ -966,6 +1084,7 @@
 
         const comments = [];
         let totalSales = 0, totalProfit = 0, totalQty = 0, totalDiscount = 0;
+        let localSales = 0, chinaSales = 0, localProfit = 0, chinaProfit = 0, localQty = 0, chinaQty = 0;
         const byProd = {}, byBranch = {};
 
         data.forEach(d => {
@@ -973,6 +1092,11 @@
             totalProfit += d.profit;
             totalQty    += d.quantity;
             totalDiscount += d.discount;
+            if (d.itemSource === 'china') {
+                chinaSales += d.netSales; chinaProfit += d.profit; chinaQty += d.quantity;
+            } else {
+                localSales += d.netSales; localProfit += d.profit; localQty += d.quantity;
+            }
             if (!byProd[d.name])   byProd[d.name]   = { sales:0, profit:0, qty:0, code:d.code };
             if (!byBranch[d.branch]) byBranch[d.branch] = { sales:0, profit:0 };
             byProd[d.name].sales   += d.netSales;
@@ -983,7 +1107,7 @@
         });
 
         const margin = totalSales > 0 ? (totalProfit / totalSales * 100) : 0;
-        
+
         let filterLabel = '';
         if (filterType === 'day') {
             const day = document.getElementById('dayFilter').value;
@@ -999,28 +1123,57 @@
             filterLabel = year ? `year ${year}` : 'selected year';
         }
 
-        // Marketing specific comment
+        // NEW: Local vs China comment
+        const localMargin = localSales > 0 ? (localProfit / localSales * 100) : 0;
+        const chinaMargin = chinaSales > 0 ? (chinaProfit / chinaSales * 100) : 0;
+        if (localSales > 0 || chinaSales > 0) {
+            comments.push({
+                icon: 'ci-local',
+                tag: 'tag-local',
+                tagText: '🇿🇲 Local Sales',
+                text: `<strong>${fmt(localSales)}</strong> (${localQty} units) | Profit: <strong>${fmt(localProfit)}</strong> | Margin: <strong>${localMargin.toFixed(1)}%</strong>`
+            });
+        }
+        if (chinaSales > 0) {
+            comments.push({
+                icon: 'ci-china',
+                tag: 'tag-china',
+                tagText: '🇨🇳 China Sales',
+                text: `<strong>${fmt(chinaSales)}</strong> (${chinaQty} units) | Profit: <strong>${fmt(chinaProfit)}</strong> | Margin: <strong>${chinaMargin.toFixed(1)}%</strong>`
+            });
+        }
+        // Which source is more profitable?
+        if (localSales > 0 && chinaSales > 0) {
+            if (localMargin > chinaMargin + 3) {
+                comments.push({ icon:'ci-info', tag:'tag-info', tagText:'📊 Comparison', text:`🇿🇲 <strong>Local products</strong> are outperforming China by <strong>${(localMargin - chinaMargin).toFixed(1)}%</strong> margin. Consider stocking more local.` });
+            } else if (chinaMargin > localMargin + 3) {
+                comments.push({ icon:'ci-info', tag:'tag-info', tagText:'📊 Comparison', text:`🇨🇳 <strong>China products</strong> are outperforming Local by <strong>${(chinaMargin - localMargin).toFixed(1)}%</strong> margin. Consider focusing on China stock.` });
+            } else {
+                comments.push({ icon:'ci-info', tag:'tag-info', tagText:'📊 Comparison', text:`Local and China margins are roughly equal (Local <strong>${localMargin.toFixed(1)}%</strong> vs China <strong>${chinaMargin.toFixed(1)}%</strong>). Balanced portfolio.` });
+            }
+        }
+
         const marketingSales = data.filter(d => d.source === 'marketing');
         if (marketingSales.length > 0) {
             const mProfit = marketingSales.reduce((s, d) => s + d.profit, 0);
             const mSales = marketingSales.reduce((s, d) => s + d.netSales, 0);
             const mMargin = mSales > 0 ? (mProfit / mSales * 100).toFixed(1) : 0;
-            comments.push({ 
-                icon: 'ci-info', 
-                tag: 'tag-info', 
-                tagText: '📢 Marketing', 
-                text: `Marketing sales: <strong>${marketingSales.length} transactions</strong> | Profit: <strong>${fmt(mProfit)}</strong> | Margin: <strong>${mMargin}%</strong>` 
+            comments.push({
+                icon: 'ci-info',
+                tag: 'tag-info',
+                tagText: '📢 Marketing',
+                text: `Marketing sales: <strong>${marketingSales.length} transactions</strong> | Profit: <strong>${fmt(mProfit)}</strong> | Margin: <strong>${mMargin}%</strong>`
             });
         }
 
         if (margin >= 30) {
-            comments.push({ icon:'ci-great', tag:'tag-great', tagText:'🏆 Excellent', text:`Profit margin is <strong>${margin.toFixed(1)}%</strong> for ${filterLabel} — outstanding performance! Keep it up.` });
+            comments.push({ icon:'ci-great', tag:'tag-great', tagText:'🏆 Excellent', text:`Overall profit margin is <strong>${margin.toFixed(1)}%</strong> for ${filterLabel} — outstanding performance! Keep it up.` });
         } else if (margin >= 15) {
-            comments.push({ icon:'ci-good', tag:'tag-good', tagText:'✅ Good', text:`Profit margin is <strong>${margin.toFixed(1)}%</strong> for ${filterLabel} — solid results. Aim to push above 30%.` });
+            comments.push({ icon:'ci-good', tag:'tag-good', tagText:'✅ Good', text:`Overall profit margin is <strong>${margin.toFixed(1)}%</strong> for ${filterLabel} — solid results. Aim to push above 30%.` });
         } else if (margin >= 5) {
-            comments.push({ icon:'ci-warn', tag:'tag-warn', tagText:'⚠️ Average', text:`Margin is only <strong>${margin.toFixed(1)}%</strong> for ${filterLabel}. Review pricing or reduce costs to improve.` });
+            comments.push({ icon:'ci-warn', tag:'tag-warn', tagText:'⚠️ Average', text:`Overall margin is only <strong>${margin.toFixed(1)}%</strong> for ${filterLabel}. Review pricing or reduce costs to improve.` });
         } else {
-            comments.push({ icon:'ci-bad', tag:'tag-bad', tagText:'🔴 Critical', text:`Margin is very low at <strong>${margin.toFixed(1)}%</strong> for ${filterLabel}. Urgent review of costs and selling prices needed.` });
+            comments.push({ icon:'ci-bad', tag:'tag-bad', tagText:'🔴 Critical', text:`Overall margin is very low at <strong>${margin.toFixed(1)}%</strong> for ${filterLabel}. Urgent review of costs and selling prices needed.` });
         }
 
         if (totalDiscount > 0) {
@@ -1036,7 +1189,7 @@
 
         wrap.innerHTML = comments.map(c => `
             <div class="comment-card">
-                <div class="comment-icon ${c.icon}"><i class="fas fa-${c.icon === 'ci-good' ? 'check' : c.icon === 'ci-great' ? 'trophy' : c.icon === 'ci-warn' ? 'triangle-exclamation' : c.icon === 'ci-bad' ? 'circle-exclamation' : 'circle-info'}"></i></div>
+                <div class="comment-icon ${c.icon}"><i class="fas fa-${c.icon === 'ci-good' ? 'check' : c.icon === 'ci-great' ? 'trophy' : c.icon === 'ci-warn' ? 'triangle-exclamation' : c.icon === 'ci-bad' ? 'circle-exclamation' : c.icon === 'ci-local' ? 'flag' : c.icon === 'ci-china' ? 'globe' : 'circle-info'}"></i></div>
                 <div class="comment-body">
                     <div class="ctag ${c.tag}">${c.tagText}</div>
                     <p>${c.text}</p>
@@ -1052,18 +1205,21 @@
         const ctx = fsCanvas.getContext('2d');
         const title = document.getElementById('fsTitle');
 
-        let sourceChart, label;
+        let sourceChartInst, label;
         if (chartId === 'salesChart') {
-            sourceChart = salesChart;
+            sourceChartInst = salesChart;
             label = 'Sales by Product';
         } else if (chartId === 'branchChart') {
-            sourceChart = branchChart;
+            sourceChartInst = branchChart;
             label = 'Profit by Branch';
+        } else if (chartId === 'sourceChart') {
+            sourceChartInst = sourceChart;
+            label = 'Sales by Source (Local vs China)';
         } else {
             return;
         }
 
-        if (!sourceChart) return;
+        if (!sourceChartInst) return;
         title.textContent = label;
 
         if (fsChartInstance) {
@@ -1071,8 +1227,8 @@
             fsChartInstance = null;
         }
 
-        const data = JSON.parse(JSON.stringify(sourceChart.data));
-        const options = JSON.parse(JSON.stringify(sourceChart.options));
+        const data = JSON.parse(JSON.stringify(sourceChartInst.data));
+        const options = JSON.parse(JSON.stringify(sourceChartInst.options));
         options.responsive = true;
         options.maintainAspectRatio = false;
         if (options.plugins) options.plugins.legend = { ...options.plugins.legend, labels: { ...options.plugins.legend?.labels, font: { size: 12 } } };
@@ -1082,7 +1238,7 @@
         }
 
         fsChartInstance = new Chart(ctx, {
-            type: sourceChart.config.type,
+            type: sourceChartInst.config.type,
             data: data,
             options: options
         });
@@ -1100,27 +1256,58 @@
 
     window.generateReport = function() {
         let qty = 0, sales = 0, profit = 0, discount = 0;
-        displayedData.forEach(d => { 
-            qty += d.quantity; 
-            sales += d.netSales; 
+        let localSales = 0, chinaSales = 0, localProfit = 0, chinaProfit = 0;
+        let localQty = 0, chinaQty = 0;
+        displayedData.forEach(d => {
+            qty += d.quantity;
+            sales += d.netSales;
             profit += d.profit;
             discount += d.discount;
+            if (d.itemSource === 'china') {
+                chinaSales += d.netSales; chinaProfit += d.profit; chinaQty += d.quantity;
+            } else {
+                localSales += d.netSales; localProfit += d.profit; localQty += d.quantity;
+            }
         });
         const margin = sales > 0 ? (profit / sales * 100).toFixed(1) : 0;
+        const localMargin = localSales > 0 ? (localProfit / localSales * 100).toFixed(1) : '0.0';
+        const chinaMargin = chinaSales > 0 ? (chinaProfit / chinaSales * 100).toFixed(1) : '0.0';
+
         document.getElementById('printMetrics').innerHTML = `
             <h2>Profit Analysis Report</h2>
             <p style="margin:6px 0 16px;font-size:0.9rem;color:#555;">Generated: ${new Date().toLocaleDateString('en-GB', {weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p>
-            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px;">
+            <h4 style="margin-top:16px;margin-bottom:8px;color:#333;">Overall</h4>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px;">
                 <div style="border:1px solid #ccc;padding:10px;border-radius:6px;"><h4>Total Sales</h4><p style="font-size:1.2em;font-weight:800;">K ${fmtRaw(sales)}</p></div>
                 <div style="border:1px solid #ccc;padding:10px;border-radius:6px;"><h4>Total Profit</h4><p style="font-size:1.2em;font-weight:800;">K ${fmtRaw(profit)}</p></div>
                 <div style="border:1px solid #ccc;padding:10px;border-radius:6px;"><h4>Total Discount</h4><p style="font-size:1.2em;font-weight:800;">K ${fmtRaw(discount)}</p></div>
                 <div style="border:1px solid #ccc;padding:10px;border-radius:6px;"><h4>Margin</h4><p style="font-size:1.2em;font-weight:800;">${margin}%</p></div>
+            </div>
+            <h4 style="margin-top:16px;margin-bottom:8px;color:#333;">By Source</h4>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">
+                <div style="border:1px solid #93c5fd;background:#eff6ff;padding:10px;border-radius:6px;">
+                    <h4 style="color:#1e40af;">🇿🇲 Local</h4>
+                    <p style="font-size:0.85em;margin:2px 0;">Sales: <strong>K ${fmtRaw(localSales)}</strong></p>
+                    <p style="font-size:0.85em;margin:2px 0;">Profit: <strong>K ${fmtRaw(localProfit)}</strong></p>
+                    <p style="font-size:0.85em;margin:2px 0;">Qty: <strong>${localQty}</strong></p>
+                    <p style="font-size:0.85em;margin:2px 0;">Margin: <strong>${localMargin}%</strong></p>
+                </div>
+                <div style="border:1px solid #fca5a5;background:#fef2f2;padding:10px;border-radius:6px;">
+                    <h4 style="color:#b91c1c;">🇨🇳 China</h4>
+                    <p style="font-size:0.85em;margin:2px 0;">Sales: <strong>K ${fmtRaw(chinaSales)}</strong></p>
+                    <p style="font-size:0.85em;margin:2px 0;">Profit: <strong>K ${fmtRaw(chinaProfit)}</strong></p>
+                    <p style="font-size:0.85em;margin:2px 0;">Qty: <strong>${chinaQty}</strong></p>
+                    <p style="font-size:0.85em;margin:2px 0;">Margin: <strong>${chinaMargin}%</strong></p>
+                </div>
             </div>`;
+
         let rows = '';
         displayedData.forEach(d => {
+            const srcTxt = d.itemSource === 'china' ? '🇨🇳 China' : '🇿🇲 Local';
             rows += `<tr>
                 <td>${d.date}</td>
                 <td>${d.branch}</td>
+                <td>${srcTxt}</td>
                 <td>${d.code}</td>
                 <td>${d.name}</td>
                 <td>K ${fmtRaw(d.unitPrice)}</td>
@@ -1133,9 +1320,9 @@
         });
         document.getElementById('printTable').innerHTML = `
             <table border="1" style="width:100%;border-collapse:collapse;font-size:0.82rem;margin-top:10px;">
-                <thead style="background:#f0f0f0;"><tr><th>Date</th><th>Branch</th><th>Code</th><th>Product</th><th>Unit Price</th><th>Qty</th><th>Discount</th><th>Net Sales</th><th>Cost</th><th>Profit</th></tr></thead>
+                <thead style="background:#f0f0f0;"><tr><th>Date</th><th>Branch</th><th>Source</th><th>Code</th><th>Product</th><th>Unit Price</th><th>Qty</th><th>Discount</th><th>Net Sales</th><th>Cost</th><th>Profit</th></tr></thead>
                 <tbody>${rows}</tbody>
-                <tfoot><tr style="font-weight:800;background:#e8e8e8;"><td colspan="5">TOTALS</td><td>${qty}</td><td>K ${fmtRaw(discount)}</td><td>K ${fmtRaw(sales)}</td><td>K ${fmtRaw(sales - profit)}</td><td>K ${fmtRaw(profit)}</td></tr></tfoot>
+                <tfoot><tr style="font-weight:800;background:#e8e8e8;"><td colspan="6">TOTALS</td><td>${qty}</td><td>K ${fmtRaw(discount)}</td><td>K ${fmtRaw(sales)}</td><td>K ${fmtRaw(sales - profit)}</td><td>K ${fmtRaw(profit)}</td></tr></tfoot>
             </table>
             <p style="margin-top:16px;font-size:0.78rem;color:#888;">Trismart Profit Analysis System</p>`;
         window.print();
@@ -1151,6 +1338,7 @@
         document.getElementById('yearFilter').value = new Date().getFullYear();
         currentWeekOffset = 0;
         if (currentFilterType === 'week') updateWeekDisplay();
+        setSourceFilter('all');
         apply();
     });
     document.getElementById('searchInput').addEventListener('keydown', e => { if (e.key === 'Enter') apply(); });
