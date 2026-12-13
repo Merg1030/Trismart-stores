@@ -48,7 +48,7 @@
         .filter-btn.active { background:#4361ee; color:white; border-color:#4361ee; }
         .table-card { background:white; border-radius:16px; border:1px solid #e2e6ef; overflow:hidden; }
         .table-scroll { overflow-x:auto; }
-        table { width:100%; border-collapse:collapse; min-width:650px; font-size:0.75rem; }
+        table { width:100%; border-collapse:collapse; min-width:700px; font-size:0.75rem; }
         th { text-align:left; padding:10px 12px; background:#f8f9fc; font-size:0.55rem; text-transform:uppercase; color:#6b7490; border-bottom:2px solid #e2e6ef; font-weight:700; letter-spacing:0.5px; }
         td { padding:9px 12px; border-bottom:1px solid #f0f2f8; vertical-align:middle; }
         tr:last-child td { border-bottom:none; }
@@ -94,8 +94,16 @@
         .pw-box input:focus { border-color:#4361ee; }
         .pw-error { color:#ef4444; font-size:0.65rem; margin-top:-6px; margin-bottom:8px; display:none; }
         .category-badge { background:#eef2ff; padding:1px 8px; border-radius:12px; font-size:0.6rem; font-weight:600; color:#4361ee; }
+        .src-badge { padding:1px 8px; border-radius:12px; font-size:0.58rem; font-weight:700; display:inline-block; white-space:nowrap; }
+        .src-local { background:#dbeafe; color:#1e40af; }
+        .src-china { background:#fee2e2; color:#b91c1c; }
         .filter-section { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
         .table-index { color:#6b7490; font-weight:600; font-size:0.65rem; }
+        .src-filter-group { display:flex; gap:4px; }
+        .src-filter-btn { padding:4px 10px; border-radius:8px; font-weight:600; font-size:0.62rem; cursor:pointer; border:1px solid #e2e6ef; background:#f1f3f5; color:#6b7490; }
+        .src-filter-btn.active-local { background:#dbeafe; color:#1e40af; border-color:#93c5fd; }
+        .src-filter-btn.active-china { background:#fee2e2; color:#b91c1c; border-color:#fca5a5; }
+        .src-filter-btn.active-all { background:#4361ee; color:white; border-color:#4361ee; }
         @media (max-width:640px) { .sidebar { transform:translateX(-100%); } .sidebar.visible { transform:translateX(0) !important; } main { margin-left:0 !important; } }
     </style>
 </head>
@@ -125,10 +133,9 @@
 <div class="sb-overlay" id="sbOverlay"></div>
 
 <main id="mainContent">
-    <div class="stats-row" id="statsRow" style="display:none">
-        <div class="stat-card"><div class="stat-label">Products</div><div class="stat-value" id="statItems">0</div></div>
-        <div class="stat-card"><div class="stat-label">Total Stock</div><div class="stat-value" id="statStock">0</div></div>
-        <div class="stat-card"><div class="stat-label">Inv. Value</div><div class="stat-value" id="statValue">K0</div></div>
+    <div class="stats-row" id="statsRow" style="display:none; grid-template-columns:repeat(2,1fr);">
+        <div class="stat-card"><div class="stat-label">🇿🇲 Local Value</div><div class="stat-value" id="statLocalValue" style="color:#1e40af">K0</div></div>
+        <div class="stat-card"><div class="stat-label">🇨🇳 China Value</div><div class="stat-value" id="statChinaValue" style="color:#b91c1c">K0</div></div>
     </div>
 
     <div class="content-bar">
@@ -146,6 +153,11 @@
             <i class="fas fa-search search-icon"></i>
             <input type="text" id="searchInput" placeholder="Search by code, name, category...">
         </div>
+        <div class="src-filter-group">
+            <button class="src-filter-btn active-all" data-src="all" id="srcFilterAll">All Src</button>
+            <button class="src-filter-btn" data-src="local" id="srcFilterLocal">🇿🇲 Local</button>
+            <button class="src-filter-btn" data-src="china" id="srcFilterChina">🇨🇳 China</button>
+        </div>
         <button class="btn btn-primary" id="addProductBtn"><i class="fas fa-plus-circle"></i> Add Product</button>
     </div>
 
@@ -158,6 +170,7 @@
                         <th>Product ID</th>
                         <th>Product Name</th>
                         <th>Category</th>
+                        <th>Source</th>
                         <th>Price</th>
                         <th>Stock</th>
                         <th>Status</th>
@@ -165,7 +178,7 @@
                     </tr>
                 </thead>
                 <tbody id="inventoryTbody">
-                    <tr class="empty-row"><td colspan="8">Loading inventory...</td></tr>
+                    <tr class="empty-row"><td colspan="9">Loading inventory...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -190,7 +203,6 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
-    // --- Categories with codes ---
     const CATEGORIES = [
         { name: 'Cables', code: 'CBL' },
         { name: 'Screen Protector', code: 'SPR' },
@@ -204,29 +216,30 @@
     let branchId = localStorage.getItem('branchId');
     const loggedInUserRaw = (localStorage.getItem('loggedInUser') || localStorage.getItem('userName') || '').toLowerCase().trim();
     const loggedInUser = loggedInUserRaw;
-    
+
     const branchMap = {
         'kabanana': { id: 'kabanana', name: 'Kabanana Branch', display: '🏪 KABANANA' },
         'makeni': { id: 'makeni', name: 'Makeni Branch', display: '🏪 MAKENI' }
     };
-    
+
     if (!branchId) { alert("Missing branch."); window.location.href = "dashboard.html"; }
     if (!branchMap[branchId]) { localStorage.setItem('branchId','kabanana'); branchId = 'kabanana'; }
-    
+
     const currentBranch = branchMap[branchId];
     document.getElementById('branchNameDisplay').innerText = currentBranch.name;
     document.getElementById('branchBadge').innerHTML = `<i class="fas fa-store"></i> ${currentBranch.display}`;
-    
+
     const isAdmin = loggedInUser === 'chris';
     const canEdit = isAdmin || loggedInUser === 'warehouseman';
-    
+
     if (isAdmin) { document.getElementById('statsRow').style.display = 'grid'; }
     if (canEdit) { document.getElementById('actionsTh').style.display = 'table-cell'; }
 
     let editUnlocked = false;
     const EDIT_PASSWORD = 'Abc12345';
     let currentFilter = 'active';
-    
+    let currentSourceFilter = 'all';
+
     function showToast(msg, type = 'success') {
         const container = document.getElementById('toastContainer');
         const toast = document.createElement('div');
@@ -235,7 +248,7 @@
         container.appendChild(toast);
         setTimeout(() => toast.remove(), 3000);
     }
-    
+
     function promptPassword(callback) {
         const overlay = document.createElement('div');
         overlay.className = 'pw-overlay';
@@ -271,17 +284,15 @@
         input.addEventListener('keypress', (e) => { if (e.key === 'Enter') verify(); });
         overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
     }
-    
+
     function withAuth(action) {
         if (editUnlocked) { action(); } else { promptPassword(action); }
     }
 
-    // --- Generate code with category letters ---
     async function generateProductCode(categoryName) {
         try {
             const cat = CATEGORIES.find(c => c.name === categoryName);
             const prefix = cat ? cat.code : 'GEN';
-            
             const q = query(collection(db, 'inventory'), where('branchId', '==', branchId));
             const snap = await getDocs(q);
             let maxNum = 0;
@@ -298,6 +309,14 @@
             const prefix = cat ? cat.code : 'GEN';
             return `${prefix}${Date.now().toString().slice(-3)}`;
         }
+    }
+
+    function renderSourceBadge(source) {
+        const s = (source || 'local').toLowerCase();
+        if (s === 'china') {
+            return `<span class="src-badge src-china">🇨🇳 China</span>`;
+        }
+        return `<span class="src-badge src-local">🇿🇲 Local</span>`;
     }
 
     // --- ADD PRODUCT ---
@@ -317,6 +336,12 @@
                         </div>
                         <div class="field-group"><label>Product Code (auto)</label><input type="text" name="code" id="codeInput" readonly style="background:#eef2ff;color:#1a1e2e;"></div>
                         <div class="field-group"><label>Product Name *</label><input type="text" name="name" placeholder="e.g. USB-C Cable" required></div>
+                        <div class="field-group"><label>Source *</label>
+                            <select name="source" required>
+                                <option value="local">🇿🇲 Local</option>
+                                <option value="china">🇨🇳 China</option>
+                            </select>
+                        </div>
                         <div class="field-group"><label>Price (K) *</label><input type="number" name="price" step="0.01" placeholder="0.00" required></div>
                         <div class="field-group"><label>Stock Quantity *</label><input type="number" name="stock" placeholder="0" required min="0"></div>
                         <div class="field-group"><label>Status</label>
@@ -333,12 +358,11 @@
                 </div>
             `;
             document.body.appendChild(modal);
-            
+
             const form = modal.querySelector('#addProductForm');
             const categorySelect = modal.querySelector('#categorySelect');
             const codeInput = modal.querySelector('#codeInput');
-            
-            // Generate code when category changes
+
             categorySelect.addEventListener('change', async () => {
                 const category = categorySelect.value;
                 if (category) {
@@ -348,18 +372,18 @@
                     codeInput.value = '';
                 }
             });
-            
-            // Generate initial code if category pre-selected
+
             if (categorySelect.value) {
                 const code = await generateProductCode(categorySelect.value);
                 codeInput.value = code;
             }
-            
+
             form.onsubmit = async (e) => {
                 e.preventDefault();
                 const code = form.code.value.trim().toUpperCase();
                 const name = form.name.value.trim();
                 const category = form.category.value;
+                const source = form.source.value || 'local';
                 const price = parseFloat(form.price.value);
                 const stock = parseInt(form.stock.value);
                 const status = form.status.value;
@@ -368,8 +392,7 @@
                     showToast("Please fill all required fields correctly", "error");
                     return;
                 }
-                
-                // Check duplicate code
+
                 try {
                     const q = query(collection(db, 'inventory'), where('branchId', '==', branchId), where('code', '==', code));
                     const snap = await getDocs(q);
@@ -381,14 +404,15 @@
                     showToast(`Error checking code: ${err.message}`, "error");
                     return;
                 }
-                
+
                 const submitBtn = form.querySelector('button[type="submit"]');
                 submitBtn.disabled = true;
                 submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Adding...';
-                
+
                 try {
                     await addDoc(collection(db, 'inventory'), {
                         code, name, category, price, stock, status: status || 'active',
+                        source: source,
                         branchId: branchId,
                         createdAt: new Date().toISOString()
                     });
@@ -406,21 +430,19 @@
         });
     }
 
-    // --- Toggle Status - Cannot deactivate if stock > 0 ---
+    // --- Toggle Status ---
     window.toggleStatus = function(itemId) {
         withAuth(async () => {
             const item = inventory.find(i => i.id === itemId);
             if (!item) return showToast("Item not found", "error");
-            
-            // Check if trying to deactivate with stock
+
             if (item.status === 'active' && item.stock > 0) {
                 showToast(`❌ Cannot deactivate ${item.code} - has ${item.stock} items in stock`, "warning");
                 return;
             }
-            
+
             const newStatus = item.status === 'active' ? 'inactive' : 'active';
-            const action = newStatus === 'active' ? 'reactivate' : 'deactivate';
-            
+
             const confirmModal = document.createElement('div');
             confirmModal.className = 'modal-bg';
             confirmModal.innerHTML = `
@@ -437,7 +459,7 @@
                 </div>
             `;
             document.body.appendChild(confirmModal);
-            
+
             const confirmBtn = confirmModal.querySelector('#confirmToggle');
             confirmBtn.onclick = async () => {
                 confirmBtn.disabled = true;
@@ -508,16 +530,17 @@
                         const newProduct = {
                             code: item.code, name: item.name, category: item.category || 'General',
                             price: item.price, stock: qty, status: item.status || 'active',
+                            source: item.source || 'local',
                             branchId: targetBranchId, createdAt: new Date().toISOString()
                         };
                         await addDoc(collection(db, 'inventory'), newProduct);
                     }
                     modalDiv.remove();
                     showToast(`✅ Transferred ${qty} x ${item.code}`, "success");
-                } catch (e) { 
-                    showToast(`Transfer failed: ${e.message}`, "error"); 
-                    confirmBtn.disabled = false; 
-                    confirmBtn.innerHTML = 'Confirm'; 
+                } catch (e) {
+                    showToast(`Transfer failed: ${e.message}`, "error");
+                    confirmBtn.disabled = false;
+                    confirmBtn.innerHTML = 'Confirm';
                 }
             };
             cancelBtn.onclick = () => modalDiv.remove();
@@ -543,6 +566,12 @@
                                 ${CATEGORIES.map(c => `<option value="${c.name}" ${item.category === c.name ? 'selected' : ''}>${c.name}</option>`).join('')}
                             </select>
                         </div>
+                        <div class="field-group"><label>Source</label>
+                            <select name="source">
+                                <option value="local" ${(item.source||'local') === 'local' ? 'selected' : ''}>🇿🇲 Local</option>
+                                <option value="china" ${item.source === 'china' ? 'selected' : ''}>🇨🇳 China</option>
+                            </select>
+                        </div>
                         <div class="field-group"><label>Price (K)</label><input type="number" name="price" step="0.01" value="${item.price}" required></div>
                         <div class="field-group"><label>Stock</label><input type="number" name="stock" value="${item.stock}" required></div>
                         <div class="field-group"><label>Status</label>
@@ -556,13 +585,14 @@
                 </div>
             `;
             document.body.appendChild(modal);
-            
+
             const form = modal.querySelector('#editForm');
             form.onsubmit = async (e) => {
                 e.preventDefault();
                 const code = form.code.value.trim().toUpperCase();
                 const name = form.name.value.trim();
                 const category = form.category.value;
+                const source = form.source.value || 'local';
                 const price = parseFloat(form.price.value);
                 const stock = parseInt(form.stock.value);
                 const status = form.status.value;
@@ -570,7 +600,6 @@
                 if (!code || !name || !category || isNaN(price) || price < 0 || isNaN(stock) || stock < 0) {
                     showToast("Invalid fields", "error"); return;
                 }
-                // check duplicate code
                 try {
                     const q = query(collection(db,'inventory'), where('branchId','==',branchId), where('code','==',code));
                     const snap = await getDocs(q);
@@ -581,21 +610,22 @@
                     showToast(`Error checking code: ${err.message}`, "error");
                     return;
                 }
-                
+
                 const submitBtn = form.querySelector('button[type="submit"]');
-                submitBtn.disabled = true; 
+                submitBtn.disabled = true;
                 submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-                
+
                 try {
                     await updateDoc(doc(db,'inventory',item.id), {
-                        code, name, category, price, stock, status
+                        code, name, category, price, stock, status,
+                        source: source
                     });
                     modal.remove();
                     showToast(`✅ ${item.code} updated successfully!`, "success");
                 } catch (err) {
                     console.error('Update error:', err);
                     showToast(`Update failed: ${err.message}`, "error");
-                    submitBtn.disabled = false; 
+                    submitBtn.disabled = false;
                     submitBtn.innerHTML='Save';
                 }
             };
@@ -615,7 +645,7 @@
             document.body.appendChild(confirmModal);
             const confirmBtn = confirmModal.querySelector('#confirmDelete');
             confirmBtn.onclick = async () => {
-                confirmBtn.disabled = true; 
+                confirmBtn.disabled = true;
                 confirmBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
                 try {
                     await deleteDoc(doc(db,'inventory',item.id));
@@ -624,7 +654,7 @@
                 } catch (err) {
                     console.error('Delete error:', err);
                     showToast(`Delete failed: ${err.message}`,"error");
-                    confirmBtn.disabled=false; 
+                    confirmBtn.disabled=false;
                     confirmBtn.innerHTML='Delete';
                 }
             };
@@ -640,7 +670,6 @@
     window.closeAllMenus = closeAllMenus;
     document.addEventListener('click', closeAllMenus);
 
-    // --- FILTER FUNCTIONS ---
     function setFilter(filter) {
         currentFilter = filter;
         document.querySelectorAll('.filter-btn').forEach(btn => {
@@ -649,28 +678,38 @@
         renderTable();
     }
 
-    // --- RENDER TABLE ---
+    function setSourceFilter(src) {
+        currentSourceFilter = src;
+        document.getElementById('srcFilterAll').className = 'src-filter-btn' + (src === 'all' ? ' active-all' : '');
+        document.getElementById('srcFilterLocal').className = 'src-filter-btn' + (src === 'local' ? ' active-local' : '');
+        document.getElementById('srcFilterChina').className = 'src-filter-btn' + (src === 'china' ? ' active-china' : '');
+        renderTable();
+    }
+
     let inventory = [];
     let unsubscribe = null;
 
     function renderTable() {
         const tbody = document.getElementById('inventoryTbody');
         const search = document.getElementById('searchInput').value.toLowerCase();
-        
+
         let filtered = inventory.filter(i => {
-            const matchesSearch = i.name?.toLowerCase().includes(search) || 
+            const matchesSearch = i.name?.toLowerCase().includes(search) ||
                                  i.code?.toLowerCase().includes(search) ||
                                  (i.category || '').toLowerCase().includes(search);
-            
-            const matchesFilter = currentFilter === 'all' || 
+
+            const matchesFilter = currentFilter === 'all' ||
                                  (currentFilter === 'active' && i.status !== 'inactive') ||
                                  (currentFilter === 'inactive' && i.status === 'inactive');
-            
-            return matchesSearch && matchesFilter;
+
+            const itemSource = (i.source || 'local').toLowerCase();
+            const matchesSource = currentSourceFilter === 'all' || itemSource === currentSourceFilter;
+
+            return matchesSearch && matchesFilter && matchesSource;
         });
-        
+
         if (!filtered.length) {
-            const cols = canEdit ? 8 : 7;
+            const cols = canEdit ? 9 : 8;
             tbody.innerHTML = `<tr class="empty-row"><td colspan="${cols}">📦 No products found</td></tr>`;
             return;
         }
@@ -681,7 +720,7 @@
             const color = item.stock === 0 ? '#b91c1c' : item.stock < 5 ? '#b45309' : '#065f46';
             const row = tbody.insertRow();
             if (isInactive) row.className = 'inactive-row';
-            
+
             let actionsHtml = '';
             if (canEdit) {
                 const canDeactivate = !(item.status === 'active' && item.stock > 0);
@@ -708,6 +747,7 @@
                 <td><span class="code-chip">${escapeHtml(item.code)}</span></td>
                 <td><strong>${escapeHtml(item.name)}</strong></td>
                 <td><span class="category-badge">${escapeHtml(item.category || 'General')}</span></td>
+                <td>${renderSourceBadge(item.source)}</td>
                 <td>K${item.price.toFixed(2)}</td>
                 <td><span class="stock-chip" style="background:${bg};color:${color}">${item.stock}</span></td>
                 <td><span class="status-badge ${isInactive ? 'status-inactive' : 'status-active'}">${isInactive ? 'Inactive' : 'Active'}</span></td>
@@ -717,12 +757,12 @@
     }
 
     function updateStats() {
-        const totalStock = inventory.reduce((s,i) => s + i.stock, 0);
         const totalValue = inventory.reduce((s,i) => s + (i.price * i.stock), 0);
         if (isAdmin) {
-            document.getElementById('statItems').innerText = inventory.length;
-            document.getElementById('statStock').innerText = totalStock;
-            document.getElementById('statValue').innerHTML = `K${totalValue.toFixed(0)}`;
+            const localValue = inventory.filter(i => (i.source||'local') === 'local').reduce((s,i) => s + i.price * i.stock, 0);
+            const chinaValue = inventory.filter(i => i.source === 'china').reduce((s,i) => s + i.price * i.stock, 0);
+            document.getElementById('statLocalValue').innerHTML = `K${localValue.toFixed(0)}`;
+            document.getElementById('statChinaValue').innerHTML = `K${chinaValue.toFixed(0)}`;
         }
         document.getElementById('totalStockPill').innerHTML = `K${totalValue.toFixed(2)}`;
     }
@@ -731,12 +771,13 @@
         if (unsubscribe) unsubscribe();
         const q = query(collection(db, 'inventory'), where('branchId', '==', branchId));
         unsubscribe = onSnapshot(q, (snap) => {
-            inventory = snap.docs.map(d => ({ 
-                id: d.id, 
-                ...d.data(), 
-                stock: Number(d.data().stock) || 0, 
+            inventory = snap.docs.map(d => ({
+                id: d.id,
+                ...d.data(),
+                stock: Number(d.data().stock) || 0,
                 price: Number(d.data().price) || 0,
-                status: d.data().status || 'active'
+                status: d.data().status || 'active',
+                source: (d.data().source || 'local').toLowerCase()
             }));
             inventory.sort((a, b) => (a.code || '').localeCompare(b.code || ''));
             updateStats();
@@ -747,60 +788,62 @@
         });
     }
 
-    // --- EVENT LISTENERS ---
     document.getElementById('searchInput').addEventListener('input', renderTable);
     document.getElementById('addProductBtn').addEventListener('click', openAddProductModal);
-    
+
     document.getElementById('filterActive').addEventListener('click', () => setFilter('active'));
     document.getElementById('filterInactive').addEventListener('click', () => setFilter('inactive'));
     document.getElementById('filterAll').addEventListener('click', () => setFilter('all'));
 
-    // --- SIDEBAR, CLOCK, LOGOUT ---
-    const sidebar = document.getElementById('sidebar'); 
-    const overlay = document.getElementById('sbOverlay'); 
-    const menuBtn = document.getElementById('menuBtn'); 
+    document.getElementById('srcFilterAll').addEventListener('click', () => setSourceFilter('all'));
+    document.getElementById('srcFilterLocal').addEventListener('click', () => setSourceFilter('local'));
+    document.getElementById('srcFilterChina').addEventListener('click', () => setSourceFilter('china'));
+
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('sbOverlay');
+    const menuBtn = document.getElementById('menuBtn');
     const mainEl = document.getElementById('mainContent');
-    
+
     function isMobile() { return window.innerWidth <= 640; }
-    function initSidebar() { 
-        if (!isMobile()) { 
-            sidebar.classList.remove('hidden'); 
-            mainEl.style.marginLeft = '220px'; 
-        } else { 
-            sidebar.classList.remove('visible'); 
-            mainEl.style.marginLeft = '0'; 
-        } 
+    function initSidebar() {
+        if (!isMobile()) {
+            sidebar.classList.remove('hidden');
+            mainEl.style.marginLeft = '220px';
+        } else {
+            sidebar.classList.remove('visible');
+            mainEl.style.marginLeft = '0';
+        }
     }
-    
-    menuBtn.addEventListener('click', () => { 
-        if (isMobile()) { 
-            sidebar.classList.toggle('visible'); 
-            overlay.classList.toggle('show'); 
-        } else { 
-            sidebar.classList.toggle('hidden'); 
-            mainEl.style.marginLeft = sidebar.classList.contains('hidden') ? '0' : '220px'; 
-        } 
+
+    menuBtn.addEventListener('click', () => {
+        if (isMobile()) {
+            sidebar.classList.toggle('visible');
+            overlay.classList.toggle('show');
+        } else {
+            sidebar.classList.toggle('hidden');
+            mainEl.style.marginLeft = sidebar.classList.contains('hidden') ? '0' : '220px';
+        }
     });
-    
-    overlay.addEventListener('click', () => { 
-        sidebar.classList.remove('visible'); 
-        overlay.classList.remove('show'); 
+
+    overlay.addEventListener('click', () => {
+        sidebar.classList.remove('visible');
+        overlay.classList.remove('show');
     });
-    
-    window.addEventListener('resize', initSidebar); 
+
+    window.addEventListener('resize', initSidebar);
     initSidebar();
-    
-    function updateClock() { 
-        document.getElementById('timeBadge').innerText = new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' }); 
+
+    function updateClock() {
+        document.getElementById('timeBadge').innerText = new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
     }
-    setInterval(updateClock, 1000); 
+    setInterval(updateClock, 1000);
     updateClock();
-    
-    document.getElementById('logoutBtn').addEventListener('click', () => { 
-        localStorage.clear(); 
-        window.location.href = 'index.html'; 
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+        localStorage.clear();
+        window.location.href = 'index.html';
     });
-    
+
     startListener();
     showToast(`Welcome ${loggedInUser === 'chris' ? 'Chris (Admin)' : loggedInUser} | ${currentBranch.name}`, 'success');
     if (isAdmin) showToast("🔁 Transfer active in 3-dot menu", "success");
