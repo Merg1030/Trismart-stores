@@ -239,17 +239,17 @@
 <main id="mainContent">
 
     <div class="tab-bar">
-        <button class="tab-btn on" data-tab="cart" onclick="switchTab('cart')">
+        <button class="tab-btn" data-tab="cart" onclick="switchTab('cart')">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" width="13" height="13"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
             Cart
         </button>
-        <button class="tab-btn" data-tab="sales" onclick="switchTab('sales')">
+        <button class="tab-btn on" data-tab="sales" onclick="switchTab('sales')">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" width="13" height="13"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
             History
         </button>
     </div>
 
-    <div class="pane on" id="pane-cart">
+    <div class="pane" id="pane-cart">
 
         <div class="addr-strip">
             <label>Shop Address</label>
@@ -288,9 +288,11 @@
                     <h3><i class="fas fa-plus-circle" style="font-size:11px;"></i> Add Item</h3>
                 </div>
                 <div class="cbody">
-                    <div class="fg">
-                        <label>Product</label>
-                        <select id="prodSel"><option value="">— Select —</option></select>
+                    <div class="fg" style="position:relative;">
+                        <label>Product (type to search)</label>
+                        <input type="text" id="prodSearch" placeholder="Type name or code…" autocomplete="off">
+                        <input type="hidden" id="prodSel">
+                        <div id="prodSuggest" style="display:none;position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid #e2e6ef;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,0.12);max-height:220px;overflow-y:auto;z-index:50;margin-top:2px;"></div>
                     </div>
                     <div class="fg">
                         <label>Quantity</label>
@@ -331,7 +333,7 @@
         </div>
     </div>
 
-    <div class="pane" id="pane-sales">
+    <div class="pane on" id="pane-sales">
 
         <div class="date-row">
             <input type="date" id="filterDateInput" onchange="onFilterDateChange()">
@@ -484,6 +486,7 @@
     let invCtr = parseInt(localStorage.getItem(`ic_${branchId}`) || '1');
     let docType = 'invoice';
     let curInvSales = [];
+    let prodSearchIndex = -1;   // for keyboard nav in type-ahead
 
     function today() { return new Date().toISOString().split('T')[0]; }
 
@@ -504,6 +507,20 @@
         const s = (src || 'local').toLowerCase();
         if (s === 'china') return '<span class="src-flag src-flag-china">🇨🇳</span>';
         return '<span class="src-flag src-flag-local">🇿🇲</span>';
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // 🔑 KEY FIX: Always look up the LIVE source from warehouse inventory
+    // ═══════════════════════════════════════════════════════════════
+    function getLiveSource(saleRecord) {
+        // Find the inventory item matching this sale by branch + code
+        const match = inv.find(i =>
+            (i.branchId === saleRecord.branchId || i.branchId === branchId) &&
+            i.code === saleRecord.code
+        );
+        if (match && match.source) return match.source.toLowerCase();
+        // Fallback to sale record's stored source, then 'local'
+        return ((saleRecord.source || 'local') + '').toLowerCase();
     }
 
     window.switchTab = function(t) {
@@ -561,6 +578,7 @@
         setupSalesListener(filterDate);
         loadCart();
         document.getElementById('shopAddr').value = localStorage.getItem(`sa_${branchId}`) || '';
+        setupProductSearch();   // init type-ahead
     };
 
     window.saveAddr = function() { localStorage.setItem(`sa_${branchId}`, document.getElementById('shopAddr').value); };
@@ -620,23 +638,123 @@
                     sold: Number(d.data().sold) || 0,
                     source: (d.data().source || 'local').toLowerCase()
                 }));
-                buildSel();
+                // Re-render sales so source flags update live when warehouse edits
+                renderSales();
+                refreshProductSuggestions();
             }
         );
     }
 
-    function buildSel() {
-        const s = document.getElementById('prodSel'), cv = s.value;
-        s.innerHTML = '<option value="">— Select —</option>';
-        [...inv].sort((a, b) => a.name.localeCompare(b.name)).forEach(i => {
-            const o = document.createElement('option');
-            o.value = i.code;
-            const srcFlag = (i.source === 'china') ? '🇨🇳' : '🇿🇲';
-            o.textContent = `${srcFlag} ${i.name} (${i.code}) — K${i.price.toFixed(2)} | ${i.stock}`;
-            o.disabled = i.stock <= 0 || i.status === 'inactive';
-            s.appendChild(o);
+    // ═══════════════════════════════════════════════════════════════
+    // 🔍 Type-ahead product search
+    // ═══════════════════════════════════════════════════════════════
+    function setupProductSearch() {
+        const input = document.getElementById('prodSearch');
+        const suggest = document.getElementById('prodSuggest');
+        if (!input) return;
+
+        input.addEventListener('input', () => {
+            prodSearchIndex = -1;
+            const q = input.value.trim().toLowerCase();
+            document.getElementById('prodSel').value = '';   // clear selected on typing
+            if (!q) { suggest.style.display = 'none'; suggest.innerHTML = ''; return; }
+
+            const matches = [...inv]
+                .filter(i => i.status !== 'inactive' && i.stock > 0)
+                .filter(i =>
+                    i.name.toLowerCase().includes(q) ||
+                    i.code.toLowerCase().includes(q) ||
+                    (i.category || '').toLowerCase().includes(q)
+                )
+                .sort((a, b) => {
+                    // prioritize startsWith over includes
+                    const aStarts = a.name.toLowerCase().startsWith(q) || a.code.toLowerCase().startsWith(q);
+                    const bStarts = b.name.toLowerCase().startsWith(q) || b.code.toLowerCase().startsWith(q);
+                    if (aStarts && !bStarts) return -1;
+                    if (!aStarts && bStarts) return 1;
+                    return a.name.localeCompare(b.name);
+                })
+                .slice(0, 30);
+
+            if (!matches.length) {
+                suggest.innerHTML = '<div style="padding:8px 10px;color:#6b7490;font-size:.7rem;">No products match</div>';
+                suggest.style.display = 'block';
+                return;
+            }
+
+            suggest.innerHTML = matches.map((i, idx) => `
+                <div class="prod-sug-item" data-idx="${idx}" data-code="${i.code}"
+                     style="padding:6px 10px;cursor:pointer;font-size:.7rem;border-bottom:1px solid #f0f2f8;display:flex;align-items:center;gap:6px;">
+                    ${i.source === 'china' ? '🇨🇳' : '🇿🇲'}
+                    <strong style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${i.name}</strong>
+                    <span class="codechip">${i.code}</span>
+                    <span style="color:#6b7490;font-family:monospace;font-size:.62rem;">K${i.price.toFixed(2)}</span>
+                    <span style="color:#6b7490;font-size:.6rem;">[${i.stock}]</span>
+                </div>
+            `).join('');
+            suggest.style.display = 'block';
+
+            suggest.querySelectorAll('.prod-sug-item').forEach(el => {
+                el.onmouseenter = () => { prodSearchIndex = parseInt(el.dataset.idx); highlightSuggestion(); };
+                el.onmousedown = (ev) => { ev.preventDefault(); selectSuggestion(el.dataset.code); };
+            });
         });
-        s.value = cv;
+
+        input.addEventListener('keydown', (e) => {
+            const items = suggest.querySelectorAll('.prod-sug-item');
+            if (!items.length) return;
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                prodSearchIndex = Math.min(prodSearchIndex + 1, items.length - 1);
+                highlightSuggestion();
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                prodSearchIndex = Math.max(prodSearchIndex - 1, 0);
+                highlightSuggestion();
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (prodSearchIndex >= 0 && items[prodSearchIndex]) {
+                    selectSuggestion(items[prodSearchIndex].dataset.code);
+                } else if (items.length === 1) {
+                    selectSuggestion(items[0].dataset.code);
+                }
+            } else if (e.key === 'Escape') {
+                suggest.style.display = 'none';
+            }
+        });
+
+        input.addEventListener('blur', () => {
+            setTimeout(() => { suggest.style.display = 'none'; }, 150);
+        });
+
+        input.addEventListener('focus', () => {
+            if (input.value.trim()) input.dispatchEvent(new Event('input'));
+        });
+    }
+
+    function highlightSuggestion() {
+        const items = document.querySelectorAll('.prod-sug-item');
+        items.forEach((el, idx) => {
+            if (idx === prodSearchIndex) {
+                el.style.background = '#eef2ff';
+                el.scrollIntoView({ block: 'nearest' });
+            } else {
+                el.style.background = '';
+            }
+        });
+    }
+
+    function selectSuggestion(code) {
+        const item = inv.find(i => i.code === code);
+        if (!item) return;
+        document.getElementById('prodSearch').value = `${item.name} (${item.code})`;
+        document.getElementById('prodSel').value = item.code;
+        document.getElementById('prodSuggest').style.display = 'none';
+        setTimeout(() => document.getElementById('qtyInp').focus(), 30);
+    }
+
+    function refreshProductSuggestions() {
+        // No-op placeholder in case we want to refresh later
     }
 
     function setupSalesListener(date) {
@@ -655,6 +773,7 @@
 
     function renderSales() {
         const tb = document.querySelector('#stbl tbody');
+        if (!tb) return;
         tb.innerHTML = '';
         if (!sales.length) {
             tb.innerHTML = '<tr class="empty-row"><td colspan="10">No sales for this date.</td></tr>';
@@ -664,13 +783,15 @@
         sales.forEach(s => {
             const disc = s.discount || 0;
             const tot = s.total != null ? s.total : (s.price * s.quantity) - disc;
+            // 🔑 LIVE source from warehouse
+            const liveSrc = getLiveSource(s);
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td><input type="checkbox" data-id="${s.id}" onchange="updateSelBar()"></td>
                 <td>${s.date}</td>
                 <td><span class="codechip">${s.code}</span></td>
                 <td>${s.name}</td>
-                <td style="text-align:center">${sourceFlag(s.source)}</td>
+                <td style="text-align:center">${sourceFlag(liveSrc)}</td>
                 <td>K${Number(s.price).toFixed(2)}</td>
                 <td>${s.quantity}</td>
                 <td>${disc > 0 ? `<span style="color:#7c3aed;font-weight:600">K${disc.toFixed(2)}</span>` : '<span style="color:#6b7490">—</span>'}</td>
@@ -701,8 +822,10 @@
         const show = f.style.display === 'none' || !f.style.display;
         f.style.display = show ? 'block' : 'none';
         document.getElementById('togBtn').textContent = show ? 'Hide' : 'Add';
-        if (show) { document.getElementById('discPanel').classList.remove('on');
-            setTimeout(() => document.getElementById('prodSel').focus(), 60); }
+        if (show) {
+            document.getElementById('discPanel').classList.remove('on');
+            setTimeout(() => document.getElementById('prodSearch').focus(), 60);
+        }
     };
 
     window.toggleDisc = function() {
@@ -716,7 +839,7 @@
     window.addToCart = function() {
         const code = document.getElementById('prodSel').value;
         const qty = parseInt(document.getElementById('qtyInp').value);
-        if (!code) { toast('Select a product.', 'error'); return; }
+        if (!code) { toast('Select a product from the search list.', 'error'); return; }
         if (isNaN(qty) || qty < 1) { toast('Enter valid quantity.', 'error'); return; }
         const prod = inv.find(i => i.code === code);
         if (!prod) { toast('Not found.', 'error'); return; }
@@ -749,6 +872,10 @@
         toast(`${prod.name} added.`);
         renderCart();
         saveCart();
+        // reset search
+        document.getElementById('prodSearch').value = '';
+        document.getElementById('prodSel').value = '';
+        document.getElementById('prodSuggest').style.display = 'none';
         document.getElementById('qtyInp').value = 1;
     };
 
@@ -809,10 +936,12 @@
             sub += item.subtotal;
             grand += item.total;
             const hasD = item.discount > 0;
+            // 🔑 LIVE source from warehouse
+            const liveSrc = getLiveSource(item);
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td><strong style="font-size:.7rem">${item.name}</strong><br>
-                    <span style="font-size:.58rem;color:#6b7490">${item.code}</span>${sourceFlag(item.source)}</td>
+                    <span style="font-size:.58rem;color:#6b7490">${item.code}</span>${sourceFlag(liveSrc)}</td>
                 <td>${item.quantity}</td>
                 <td>${hasD ? `<span class="orig">K${item.subtotal.toFixed(2)}</span>` : ''}<strong>K${item.total.toFixed(2)}</strong>${hasD ? `<span class="dbadge">-${item.discount.toFixed(2)}</span>` : ''}</td>
                 <td><button class="rm-btn" onclick="removeFromCart(${idx})">✕</button></td>`;
@@ -856,6 +985,8 @@
                     if (snap.empty) throw new Error(`${item.code} not found.`);
                     const id = snap.docs[0];
                     if ((id.data().stock || 0) < item.quantity) throw new Error(`Low stock: ${item.name}.`);
+                    // Get the LIVE source at time of sale (may have been edited since cart add)
+                    const liveSrc = (id.data().source || 'local').toLowerCase();
                     tx.update(doc(db, 'inventory', id.id), { stock: increment(-item.quantity), sold: increment(item.quantity) });
                     tx.set(doc(collection(db, 'sales')), {
                         date: saleDate,
@@ -866,7 +997,7 @@
                         discount: item.discount || 0,
                         subtotal: item.subtotal,
                         total: item.total,
-                        source: item.source || 'local',
+                        source: liveSrc,
                         branchId,
                         timestamp: serverTimestamp()
                     });
@@ -953,7 +1084,9 @@
             gT += total;
             gD += d;
             gS += sub;
-            if ((s.source || 'local') === 'china') chinaTotal += total;
+            // 🔑 LIVE source
+            const liveSrc = getLiveSource(s);
+            if (liveSrc === 'china') chinaTotal += total;
             else localTotal += total;
             const tr = document.createElement('tr');
             tr.innerHTML = `
@@ -993,7 +1126,8 @@
         let localTotal = 0, chinaTotal = 0;
         curInvSales.forEach(s => {
             const total = s.total != null ? s.total : (s.price * s.quantity) - (s.discount || 0);
-            if ((s.source || 'local') === 'china') chinaTotal += total;
+            const liveSrc = getLiveSource(s);
+            if (liveSrc === 'china') chinaTotal += total;
             else localTotal += total;
         });
         const gT = localTotal + chinaTotal;
@@ -1002,7 +1136,8 @@
         let rows = '';
         curInvSales.forEach(s => {
             const sub = s.subtotal != null ? s.subtotal : s.price * s.quantity;
-            const srcTxt = (s.source || 'local') === 'china' ? 'China' : 'Local';
+            const liveSrc = getLiveSource(s);
+            const srcTxt = liveSrc === 'china' ? 'China' : 'Local';
             rows += `<tr>
                 <td>${s.name}</td>
                 <td>${s.code}</td>
