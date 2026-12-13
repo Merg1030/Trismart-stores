@@ -52,7 +52,6 @@
 
         .shell { display: flex; flex-direction: column; height: 100vh; width: 100%; }
 
-        /* TOPBAR */
         .topbar {
             height: var(--header-h); flex-shrink: 0;
             background: rgba(255,255,255,0.96);
@@ -94,7 +93,6 @@
         }
         .back-link:hover { border-color: var(--blue); color: var(--blue); background: white; }
 
-        /* CONTENT */
         .content {
             flex: 1; min-height: 0;
             display: grid;
@@ -104,7 +102,6 @@
             overflow: hidden;
         }
 
-        /* LEFT PANEL */
         .left-panel {
             grid-column: 1; grid-row: 1 / 3;
             display: flex; flex-direction: column;
@@ -112,7 +109,6 @@
             border-right: 1px solid var(--border);
         }
 
-        /* CONTROL BAR */
         .control-bar {
             flex-shrink: 0;
             background: var(--bg2); border-bottom: 1px solid var(--border);
@@ -152,7 +148,6 @@
             box-shadow: 0 1px 3px rgba(67,97,238,0.3);
         }
 
-        /* Source filter buttons */
         .src-filter-group {
             display: flex; gap: 3px;
             background: var(--bg3); border: 1.5px solid var(--border2);
@@ -217,7 +212,6 @@
         .fbtn-reset { background: rgba(239,68,68,0.07); color: var(--danger); border: 1.5px solid rgba(239,68,68,0.2); }
         .fbtn-reset:hover { background: rgba(239,68,68,0.14); border-color: var(--danger); }
 
-        /* KPI ROW - now with 6 cards (2 rows on wide, 3 cols each) */
         .kpi-row {
             flex-shrink: 0;
             display: grid; grid-template-columns: repeat(6, 1fr);
@@ -254,7 +248,6 @@
             .kpi-row { grid-template-columns: repeat(3, 1fr); }
         }
 
-        /* TABLE */
         .table-panel {
             flex: 1; min-height: 0; overflow: hidden;
             display: flex; flex-direction: column;
@@ -321,7 +314,6 @@
         .src-badge.local { background: var(--local-bg); color: var(--local); }
         .src-badge.china { background: var(--china-bg); color: var(--china); }
 
-        /* RIGHT PANEL */
         .right-panel {
             grid-column: 2; grid-row: 1 / 3;
             display: flex; flex-direction: column; min-height: 0;
@@ -406,7 +398,6 @@
         .no-comments { text-align: center; padding: 30px 10px; color: var(--text-dim); font-size: 0.8rem; }
         .no-comments i { display: block; font-size: 1.8rem; margin-bottom: 8px; color: var(--border2); }
 
-        /* FULLSCREEN OVERLAY */
         .chart-fullscreen-overlay {
             display: none;
             position: fixed;
@@ -519,7 +510,6 @@
                     <input type="number" id="yearFilter" min="2020" max="2030" step="1" value="2026" style="width:80px;" title="Enter year">
                 </div>
 
-                <!-- NEW: Source filter -->
                 <div class="src-filter-group" title="Filter by product source">
                     <button class="src-filter-btn active-all" data-src="all" onclick="setSourceFilter('all')">All Src</button>
                     <button class="src-filter-btn" data-src="local" onclick="setSourceFilter('local')">🇿🇲 Local</button>
@@ -617,7 +607,6 @@
 
 </div>
 
-<!-- FULLSCREEN OVERLAY -->
 <div class="chart-fullscreen-overlay" id="fullscreenOverlay" onclick="if(event.target===this)closeFullscreen()">
     <div class="chart-fullscreen-box">
         <div class="fs-header">
@@ -637,7 +626,7 @@
 
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.5.0/firebase-app.js";
-    import { getFirestore, collection, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/11.5.0/firebase-firestore.js";
+    import { getFirestore, collection, getDocs, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/11.5.0/firebase-firestore.js";
 
     const firebaseConfig = {
         apiKey: "AIzaSyB-lm7Y3r1F6VvY8PKvY8glLabZDbJsHM1k",
@@ -662,9 +651,13 @@
     let currentFilterType = 'day';
     let currentSourceFilter = 'all';
     let currentWeekOffset = 0;
-    let unsubSales = null, unsubMarketing = null;
+    let unsubSales = null, unsubMarketing = null, unsubInventory = null;
     let restockHistory = [];
-    let isLoaded = false;
+    // 🔑 THE KEY: live inventory map for looking up each sale's current source
+    let inventoryMap = {};   // key = "branchId::code"  →  { source, name }
+    let pendingBranchSales = [];
+    let pendingMarketingSales = [];
+
     const PALETTE = [
         'rgba(67,97,238,0.75)', 'rgba(0,180,216,0.75)', 'rgba(16,185,129,0.75)',
         'rgba(245,158,11,0.75)', 'rgba(124,58,237,0.75)', 'rgba(247,37,133,0.75)',
@@ -733,7 +726,6 @@
         apply();
     };
 
-    // NEW: source filter
     window.setSourceFilter = function(src) {
         currentSourceFilter = src;
         document.querySelectorAll('.src-filter-btn').forEach(btn => {
@@ -752,25 +744,65 @@
         return matches.length ? parseFloat(matches[0].price) : null;
     }
 
+    // ═══════════════════════════════════════════════════════════════
+    // 🔑 THE LIVE SOURCE LOOKUP
+    // Tries to find current source in inventory by (branchId, code).
+    // Falls back to sale's stored source, then 'local'.
+    // ═══════════════════════════════════════════════════════════════
+    function resolveLiveSource(sale) {
+        // 1) Try exact branch + code match
+        const key1 = `${sale.branchId || ''}::${sale.code || ''}`;
+        if (inventoryMap[key1] && inventoryMap[key1].source) {
+            return inventoryMap[key1].source;
+        }
+        // 2) Try any branch with same code (in case branch name changed)
+        const codeMatches = Object.keys(inventoryMap)
+            .filter(k => k.endsWith('::' + sale.code))
+            .map(k => inventoryMap[k]);
+        if (codeMatches.length && codeMatches[0].source) {
+            return codeMatches[0].source;
+        }
+        // 3) Fall back to whatever is stored on the sale record
+        return ((sale.source || 'local') + '').toLowerCase() === 'china' ? 'china' : 'local';
+    }
+
     function loadData() {
-        // Load restock history first
+        // Load restock history
         getDocs(collection(db, 'restockHistory')).then(snap => {
             restockHistory = snap.docs.map(d => ({ id:d.id, ...d.data() }));
-            isLoaded = true;
         }).catch(err => console.error('Restock error:', err));
 
-        // Listen to sales
+        // ═══ LIVE INVENTORY LISTENER — this keeps source up to date ═══
+        if (unsubInventory) unsubInventory();
+        unsubInventory = onSnapshot(collection(db, 'inventory'), (snap) => {
+            inventoryMap = {};
+            snap.forEach(d => {
+                const data = d.data();
+                const key = `${data.branchId || ''}::${data.code || ''}`;
+                inventoryMap[key] = {
+                    source: (data.source || 'local').toLowerCase(),
+                    name: data.name,
+                    category: data.category
+                };
+            });
+            // Rebuild rows now that we have fresh inventory
+            rebuildRows();
+        }, err => console.error('Inventory error:', err));
+
+        // Sales listener
         if (unsubSales) unsubSales();
         unsubSales = onSnapshot(collection(db, 'sales'), (snap) => {
             const branchSales = [];
             snap.forEach(doc => {
                 const s = doc.data();
-                branchSales.push({ ...s, source: 'branch', id: doc.id });
+                // ⚠️ DO NOT overwrite `source` — use `recordType` instead
+                branchSales.push({ ...s, recordType: 'branch', id: doc.id });
             });
-            combineAndProcess(branchSales);
+            pendingBranchSales = branchSales;
+            rebuildRows();
         }, err => console.error('Sales error:', err));
 
-        // Listen to marketing sales
+        // Marketing sales listener
         if (unsubMarketing) unsubMarketing();
         unsubMarketing = onSnapshot(collection(db, 'marketing_sales'), (snap) => {
             const marketingSales = [];
@@ -778,32 +810,24 @@
                 const s = doc.data();
                 marketingSales.push({
                     ...s,
-                    source: 'marketing',
+                    recordType: 'marketing',
                     id: doc.id,
                     branchId: s.sourceWarehouse || 'marketing',
                     branchDisplay: '📢 Marketing'
                 });
             });
-            combineAndProcess(marketingSales, true);
+            pendingMarketingSales = marketingSales;
+            rebuildRows();
         }, err => console.error('Marketing error:', err));
     }
 
-    let pendingBranchSales = [];
-    let pendingMarketingSales = [];
-
-    function combineAndProcess(newData, isMarketing = false) {
-        if (isMarketing) {
-            pendingMarketingSales = newData;
-        } else {
-            pendingBranchSales = newData;
-        }
-
+    function rebuildRows() {
         if (!pendingBranchSales.length && !pendingMarketingSales.length) {
+            // Nothing loaded yet, keep loading spinner
             return;
         }
 
         const allSales = [...pendingBranchSales, ...pendingMarketingSales];
-
         const rows = [];
         const branchSet = new Set();
 
@@ -816,19 +840,17 @@
                 const totalCost = cost * s.quantity;
                 const profit = netSales - totalCost;
 
-                // NEW: normalize source. Sale records save source as 'local'/'china'.
-                // Marketing sales may not have it — default to 'local'.
-                const itemSource = (s.source === 'marketing')
-                    ? 'local'
-                    : ((s.productSource || s.itemSource || s.sourceItem || s.origin || s.source || 'local') + '').toLowerCase();
-                const normalizedSource = (itemSource === 'china') ? 'china' : 'local';
+                const isMarketing = s.recordType === 'marketing';
+
+                // 🔑 LIVE source from warehouse inventory
+                const liveSource = resolveLiveSource(s);
 
                 rows.push({
                     date:       s.date || '',
-                    branch:     s.source === 'marketing' ? '📢 Marketing' : (s.branchId || 'Unknown'),
-                    branchId:   s.source === 'marketing' ? 'marketing' : (s.branchId || 'Unknown'),
-                    source:     s.source || 'branch',
-                    itemSource: normalizedSource,
+                    branch:     isMarketing ? '📢 Marketing' : (s.branchId || 'Unknown'),
+                    branchId:   isMarketing ? 'marketing' : (s.branchId || 'Unknown'),
+                    recordType: s.recordType || 'branch',
+                    itemSource: liveSource,
                     code:       s.code || '',
                     name:       s.name || '',
                     unitPrice:  s.price,
@@ -840,23 +862,28 @@
                     profit:     profit,
                     costPrice:  cost
                 });
-                branchSet.add(s.source === 'marketing' ? '📢 Marketing' : (s.branchId || 'Unknown'));
+                branchSet.add(isMarketing ? '📢 Marketing' : (s.branchId || 'Unknown'));
             }
         });
 
         allData = rows.sort((a,b) => new Date(a.date) - new Date(b.date));
         buildBranchFilter(branchSet);
 
-        const today = new Date().toISOString().split('T')[0];
-        document.getElementById('dayFilter').value = today;
-        document.getElementById('monthFilter').value = new Date().toISOString().substring(0,7);
-        document.getElementById('yearFilter').value = new Date().getFullYear();
+        // Init default filters once
+        const dayInput = document.getElementById('dayFilter');
+        if (!dayInput.value) {
+            const today = new Date().toISOString().split('T')[0];
+            dayInput.value = today;
+            document.getElementById('monthFilter').value = new Date().toISOString().substring(0,7);
+            document.getElementById('yearFilter').value = new Date().getFullYear();
+        }
 
         apply();
     }
 
     function buildBranchFilter(set) {
         const sel = document.getElementById('branchSelect');
+        const current = sel.value;
         sel.innerHTML = '<option value="">All Branches</option>';
         const hasMarketing = [...set].some(b => b === '📢 Marketing');
         if (hasMarketing) {
@@ -873,6 +900,7 @@
                 sel.appendChild(o);
             }
         });
+        if (current) sel.value = current;
     }
 
     function apply() {
@@ -896,13 +924,12 @@
         const branch = document.getElementById('branchSelect').value;
         if (branch) {
             if (branch === 'marketing') {
-                filtered = filtered.filter(r => r.source === 'marketing');
+                filtered = filtered.filter(r => r.recordType === 'marketing');
             } else {
-                filtered = filtered.filter(r => r.branchId === branch && r.source !== 'marketing');
+                filtered = filtered.filter(r => r.branchId === branch && r.recordType !== 'marketing');
             }
         }
 
-        // NEW: source filter
         if (currentSourceFilter !== 'all') {
             filtered = filtered.filter(r => r.itemSource === currentSourceFilter);
         }
@@ -946,12 +973,12 @@
             else { localSales += d.netSales; localProfit += d.profit; }
 
             const profitClass = d.profit >= 0 ? 'profit-pos' : 'profit-neg';
-            const branchClass = d.source === 'marketing' ? 'branch-tag marketing' : 'branch-tag branch';
+            const branchClass = d.recordType === 'marketing' ? 'branch-tag marketing' : 'branch-tag branch';
             const srcBadge = d.itemSource === 'china'
                 ? '<span class="src-badge china">🇨🇳 China</span>'
                 : '<span class="src-badge local">🇿🇲 Local</span>';
             const tr = document.createElement('tr');
-            if (d.source === 'marketing') tr.style.background = '#faf5ff';
+            if (d.recordType === 'marketing') tr.style.background = '#faf5ff';
             tr.innerHTML = `
                 <td class="mono">${d.date}</td>
                 <td><span class="${branchClass}">${d.branch}</span></td>
@@ -1041,7 +1068,6 @@
             }
         });
 
-        // NEW: source chart
         const sourceCtx = document.getElementById('sourceChart').getContext('2d');
         sourceChart = new Chart(sourceCtx, {
             type: 'doughnut',
@@ -1123,7 +1149,6 @@
             filterLabel = year ? `year ${year}` : 'selected year';
         }
 
-        // NEW: Local vs China comment
         const localMargin = localSales > 0 ? (localProfit / localSales * 100) : 0;
         const chinaMargin = chinaSales > 0 ? (chinaProfit / chinaSales * 100) : 0;
         if (localSales > 0 || chinaSales > 0) {
@@ -1142,7 +1167,6 @@
                 text: `<strong>${fmt(chinaSales)}</strong> (${chinaQty} units) | Profit: <strong>${fmt(chinaProfit)}</strong> | Margin: <strong>${chinaMargin.toFixed(1)}%</strong>`
             });
         }
-        // Which source is more profitable?
         if (localSales > 0 && chinaSales > 0) {
             if (localMargin > chinaMargin + 3) {
                 comments.push({ icon:'ci-info', tag:'tag-info', tagText:'📊 Comparison', text:`🇿🇲 <strong>Local products</strong> are outperforming China by <strong>${(localMargin - chinaMargin).toFixed(1)}%</strong> margin. Consider stocking more local.` });
@@ -1153,7 +1177,7 @@
             }
         }
 
-        const marketingSales = data.filter(d => d.source === 'marketing');
+        const marketingSales = data.filter(d => d.recordType === 'marketing');
         if (marketingSales.length > 0) {
             const mProfit = marketingSales.reduce((s, d) => s + d.profit, 0);
             const mSales = marketingSales.reduce((s, d) => s + d.netSales, 0);
@@ -1198,7 +1222,6 @@
         `).join('');
     }
 
-    // FULLSCREEN CHART LOGIC
     window.openFullscreen = function(chartId) {
         const overlay = document.getElementById('fullscreenOverlay');
         const fsCanvas = document.getElementById('fsCanvas');
