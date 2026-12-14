@@ -226,16 +226,16 @@
     .empty-row td { text-align: center; padding: 52px 20px; color: var(--text-fade); font-size: .88rem; }
     .amount-neutral { color: var(--text); font-weight: 500; }
     .amount-bal { color: var(--primary); font-weight: 700; }
-    
+
     .tax-row td { background: #fff8e1; font-weight: 700; }
     .tax-row td:last-child { color: var(--warning); }
     .total-row td { background: #e8f5e9; font-weight: 800; font-size: .95rem; }
     .total-row td:last-child { color: var(--success); }
 
-    .grand-total-row td { 
-      background: linear-gradient(135deg, #e8f5e9, #c8e6c9); 
-      font-weight: 900; 
-      font-size: 1rem; 
+    .grand-total-row td {
+      background: linear-gradient(135deg, #e8f5e9, #c8e6c9);
+      font-weight: 900;
+      font-size: 1rem;
       border-top: 2.5px solid var(--success);
     }
     .grand-total-row td:last-child { color: var(--success); font-size: 1.1rem; }
@@ -345,9 +345,9 @@
       <div class="sub" id="transactionCount">0 transactions</div>
     </div>
     <div class="summary-card">
-      <div class="label">Tax (4%)</div>
+      <div class="label">Tax (5%)</div>
       <div class="value tax" id="taxTotal">ZMW 0.00</div>
-      <div class="sub">4% of gross sales</div>
+      <div class="sub">5% of gross sales</div>
     </div>
     <div class="summary-card">
       <div class="label">Net Sales</div>
@@ -366,7 +366,7 @@
             <th class="num">Day</th>
             <th class="num">Transactions</th>
             <th class="num">Gross Sales</th>
-            <th class="num">Tax (4%)</th>
+            <th class="num">Tax (5%)</th>
             <th class="num">Net Sales</th>
           </tr>
         </thead>
@@ -375,7 +375,7 @@
         </tbody>
         <tfoot id="tableFoot" style="display:none;">
           <tr class="tax-row">
-            <td colspan="4" style="text-align:right;font-weight:700;">Total Tax (4%)</td>
+            <td colspan="4" style="text-align:right;font-weight:700;">Total Tax (5%)</td>
             <td class="num" id="footTax">ZMW 0.00</td>
             <td></td>
           </tr>
@@ -406,7 +406,7 @@
   });
 
   const db = firebase.firestore();
-  
+
   db.enablePersistence().catch(err => {
     if (err.code == 'failed-precondition') {
       console.log('Multiple tabs open - persistence disabled');
@@ -419,6 +419,9 @@
   let unsubscribeListener = null;
   let unsubscribeMarketing = null;
   let filterMode = 'month';
+
+  // TAX RATE (changed from 4% to 5%)
+  const TAX_RATE = 0.05;
 
   // Month picker setup
   const monthPicker = document.getElementById('monthPicker');
@@ -438,14 +441,14 @@
     const wrap = document.getElementById('toastWrap');
     const el = document.createElement('div');
     el.className = `toast ${type}`;
-    
+
     let icon = 'check-circle';
     if (type === 'error') icon = 'times-circle';
     if (type === 'info') icon = 'info-circle';
-    
+
     el.innerHTML = `<i class="fas fa-${icon}"></i> ${message}`;
     wrap.appendChild(el);
-    
+
     setTimeout(() => {
       el.style.opacity = '0';
       el.style.transform = 'translateX(16px)';
@@ -454,9 +457,9 @@
   }
 
   function formatNumber(num) {
-    return Number(num).toLocaleString(undefined, { 
-      minimumFractionDigits: 2, 
-      maximumFractionDigits: 2 
+    return Number(num).toLocaleString(undefined, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
     });
   }
 
@@ -479,16 +482,16 @@
     });
     document.getElementById('monthPickerContainer').style.display = mode === 'month' ? 'flex' : 'none';
     document.getElementById('yearPickerContainer').style.display = mode === 'year' ? 'flex' : 'none';
-    
+
     localStorage.setItem('sales_filter_mode', mode);
     applyFilters();
   };
 
   // ==================== LOAD BOTH SALES & MARKETING ====================
   function setupListener() {
-    document.getElementById('salesTbody').innerHTML = 
+    document.getElementById('salesTbody').innerHTML =
       '<tr class="empty-row"><td colspan="6"><i class="fas fa-spinner fa-spin"></i> Loading…</td></tr>';
-    
+
     if (unsubscribeListener) unsubscribeListener();
     if (unsubscribeMarketing) unsubscribeMarketing();
 
@@ -530,12 +533,10 @@
             quantity: Number(data.quantity) || 1,
             discount: Number(data.discount) || 0,
             total: Number(data.total) || 0,
-            // Use sourceWarehouse as branchId for filtering
             branchId: data.sourceWarehouse || 'marketing',
             branchDisplay: '📢 Marketing'
           });
         });
-        // Remove existing marketing sales from allSales and add fresh ones
         allSales = allSales.filter(s => s.source !== 'marketing');
         allSales = [...allSales, ...marketingSales];
         combineAndApply();
@@ -554,9 +555,9 @@
     const selectedMonth = monthPicker.value;
     const selectedYear = yearPicker.value;
     const selectedBranch = branchFilter.value;
-    
+
     let filtered = [...allSales];
-    
+
     // Filter by branch (including marketing)
     if (selectedBranch !== 'all') {
       if (selectedBranch === 'marketing') {
@@ -565,7 +566,7 @@
         filtered = filtered.filter(t => t.branchId === selectedBranch && t.source !== 'marketing');
       }
     }
-    
+
     // Filter by month or year
     if (filterMode === 'month' && selectedMonth) {
       filtered = filtered.filter(t => {
@@ -578,15 +579,15 @@
         return t.date.substring(0,4) === selectedYear;
       });
     }
-    
+
     filteredSales = filtered;
-    
+
     // GROUP BY DATE
     const dailyTotals = {};
     filtered.forEach(t => {
       const date = t.date || 'unknown';
       const total = (t.price || 0) * (t.quantity || 1) - (t.discount || 0);
-      
+
       if (!dailyTotals[date]) {
         dailyTotals[date] = {
           date: date,
@@ -598,7 +599,7 @@
       dailyTotals[date].gross += total;
       dailyTotals[date].count += 1;
     });
-    
+
     // Convert to array and sort by date
     let dailyArray = Object.values(dailyTotals);
     dailyArray.sort((a, b) => {
@@ -606,22 +607,22 @@
       if (!b.date) return -1;
       return a.date.localeCompare(b.date);
     });
-    
+
     // Update branch count
-    const totalInBranch = selectedBranch === 'all' 
-      ? allSales.length 
+    const totalInBranch = selectedBranch === 'all'
+      ? allSales.length
       : allSales.filter(t => {
           if (selectedBranch === 'marketing') return t.source === 'marketing';
           return t.branchId === selectedBranch && t.source !== 'marketing';
         }).length;
-    
-    document.getElementById('branchCount').textContent = 
+
+    document.getElementById('branchCount').textContent =
       `${filtered.length} of ${totalInBranch} sales | ${dailyArray.length} days`;
-    
+
     // Show marketing badge if marketing filter is selected
-    document.getElementById('marketingBadge').style.display = 
+    document.getElementById('marketingBadge').style.display =
       selectedBranch === 'marketing' ? 'inline-block' : 'none';
-    
+
     renderDailyTable(dailyArray);
     updateSummary(dailyArray);
   }
@@ -630,21 +631,20 @@
   function updateSummary(dailyArray) {
     let grossTotal = 0;
     let totalCount = 0;
-    
+
     dailyArray.forEach(day => {
       grossTotal += day.gross;
       totalCount += day.count;
     });
-    
-    const taxRate = 0.04;
-    const taxAmount = grossTotal * taxRate;
+
+    const taxAmount = grossTotal * TAX_RATE;
     const netTotal = grossTotal - taxAmount;
-    
+
     document.getElementById('grossTotal').textContent = `ZMW ${formatNumber(grossTotal)}`;
     document.getElementById('taxTotal').textContent = `ZMW ${formatNumber(taxAmount)}`;
     document.getElementById('netTotal').textContent = `ZMW ${formatNumber(netTotal)}`;
     document.getElementById('transactionCount').textContent = `${totalCount} transactions across ${dailyArray.length} days`;
-    
+
     const foot = document.getElementById('tableFoot');
     if (dailyArray.length > 0) {
       foot.style.display = 'table-footer-group';
@@ -662,10 +662,10 @@
     const tbody = document.getElementById('salesTbody');
 
     if (dailyArray.length === 0) {
-      const label = filterMode === 'month' 
-        ? (monthPicker.value || 'this month') 
+      const label = filterMode === 'month'
+        ? (monthPicker.value || 'this month')
         : (yearPicker.value || 'this year');
-      const branchLabel = branchFilter.value === 'all' ? 'all branches' : 
+      const branchLabel = branchFilter.value === 'all' ? 'all branches' :
                          branchFilter.value === 'marketing' ? 'Marketing Department' : branchFilter.value;
       tbody.innerHTML = `<tr class="empty-row"><td colspan="6">
         <i class="fas fa-inbox"></i> No sales for ${label} in ${branchLabel}
@@ -676,7 +676,7 @@
     let rows = '';
 
     dailyArray.forEach(day => {
-      const tax = day.gross * 0.04;
+      const tax = day.gross * TAX_RATE;
       const net = day.gross - tax;
       const rowClass = day.isMarketing ? 'marketing-row' : '';
 
@@ -705,7 +705,7 @@
   window.onBranchChange = function() {
     localStorage.setItem('sales_branch_filter', branchFilter.value);
     applyFilters();
-    const label = branchFilter.value === 'all' ? 'All Branches' : 
+    const label = branchFilter.value === 'all' ? 'All Branches' :
                   branchFilter.value === 'marketing' ? 'Marketing Department' : branchFilter.value;
     toast(`Switched to ${label}`, 'info');
   };
@@ -716,9 +716,9 @@
       const selectedMonth = monthPicker.value;
       const selectedYear = yearPicker.value;
       const selectedBranch = branchFilter.value;
-      
+
       let filtered = [...allSales];
-      
+
       if (selectedBranch !== 'all') {
         if (selectedBranch === 'marketing') {
           filtered = filtered.filter(t => t.source === 'marketing');
@@ -726,13 +726,13 @@
           filtered = filtered.filter(t => t.branchId === selectedBranch && t.source !== 'marketing');
         }
       }
-      
+
       if (filterMode === 'month' && selectedMonth) {
         filtered = filtered.filter(t => t.date && t.date.substring(0,7) === selectedMonth);
       } else if (filterMode === 'year' && selectedYear) {
         filtered = filtered.filter(t => t.date && t.date.substring(0,4) === selectedYear);
       }
-      
+
       const dailyTotals = {};
       filtered.forEach(t => {
         const date = t.date || 'unknown';
@@ -743,79 +743,79 @@
         dailyTotals[date].gross += total;
         dailyTotals[date].count += 1;
       });
-      
+
       let dailyArray = Object.values(dailyTotals);
       dailyArray.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-      
+
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({
         orientation: 'portrait',
         unit: 'pt',
         format: 'a4'
       });
-      
+
       const pageWidth = doc.internal.pageSize.getWidth();
-      
+
       // Header
       doc.setFontSize(18);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(67, 97, 238);
       doc.text('TRISMART STORES', pageWidth/2, 40, { align: 'center' });
-      
+
       doc.setFontSize(12);
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(33, 37, 41);
       doc.text('Daily Sales & Tax Report', pageWidth/2, 60, { align: 'center' });
-      
+
       doc.setFontSize(10);
       doc.setTextColor(108, 117, 125);
-      const periodLabel = filterMode === 'month' 
-        ? (selectedMonth || 'All Time') 
+      const periodLabel = filterMode === 'month'
+        ? (selectedMonth || 'All Time')
         : (selectedYear || 'All Time');
-      const branchDisplay = selectedBranch === 'all' ? 'All Branches' : 
+      const branchDisplay = selectedBranch === 'all' ? 'All Branches' :
                            selectedBranch === 'marketing' ? 'Marketing Department' : selectedBranch;
       doc.text(`Period: ${periodLabel} (${filterMode}) | Branch: ${branchDisplay}`, pageWidth/2, 80, { align: 'center' });
       doc.text(`Generated: ${new Date().toLocaleDateString('en-GB')}`, pageWidth/2, 92, { align: 'center' });
-      
+
       // Calculate totals
       let totalGross = 0;
       dailyArray.forEach(d => { totalGross += d.gross; });
-      const totalTax = totalGross * 0.04;
+      const totalTax = totalGross * TAX_RATE;
       const totalNet = totalGross - totalTax;
-      
+
       doc.setFontSize(10);
       doc.setFont('helvetica', 'bold');
       doc.text(`Gross Sales: ZMW ${formatNumber(totalGross)}`, 20, 115);
-      doc.text(`Tax (4%): ZMW ${formatNumber(totalTax)}`, 20, 125);
+      doc.text(`Tax (5%): ZMW ${formatNumber(totalTax)}`, 20, 125);
       doc.text(`Net Sales: ZMW ${formatNumber(totalNet)}`, 20, 135);
-      
+
       // Table
-      const headers = ['Date', 'Day', 'Txns', 'Gross', 'Tax (4%)', 'Net'];
+      const headers = ['Date', 'Day', 'Txns', 'Gross', 'Tax (5%)', 'Net'];
       const colWidths = [110, 40, 50, 80, 80, 80];
       let y = 160;
       let x = 20;
-      
+
       doc.setFillColor(67, 97, 238);
       doc.rect(x, y-10, colWidths.reduce((a,b) => a+b, 0), 22, 'F');
       doc.setTextColor(255, 255, 255);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8);
-      
+
       headers.forEach((header, i) => {
         const align = (i >= 2) ? { align: 'right' } : {};
         doc.text(header, x + 5, y, align);
         x += colWidths[i];
       });
-      
+
       y += 20;
       doc.setTextColor(33, 37, 41);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8);
-      
+
       dailyArray.forEach(day => {
-        const tax = day.gross * 0.04;
+        const tax = day.gross * TAX_RATE;
         const net = day.gross - tax;
-        
+
         x = 20;
         const rowData = [
           formatDate(day.date),
@@ -825,15 +825,15 @@
           formatNumber(tax),
           formatNumber(net)
         ];
-        
+
         rowData.forEach((text, i) => {
           const align = (i >= 2) ? { align: 'right' } : {};
           doc.text(text.toString(), x + 5, y, align);
           x += colWidths[i];
         });
-        
+
         y += 18;
-        
+
         if (y > 700) {
           doc.addPage();
           y = 50;
@@ -852,13 +852,13 @@
           doc.setFont('helvetica', 'normal');
         }
       });
-      
+
       // Totals row
       y += 6;
       doc.setDrawColor(46, 204, 113);
       doc.setLineWidth(1.5);
       doc.line(20, y-2, pageWidth-20, y-2);
-      
+
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9);
       doc.setTextColor(33, 37, 41);
@@ -869,7 +869,7 @@
       doc.text(`ZMW ${formatNumber(totalTax)}`, pageWidth - 160, y+6, { align: 'right' });
       doc.setTextColor(46, 204, 113);
       doc.text(`ZMW ${formatNumber(totalNet)}`, pageWidth - 80, y+6, { align: 'right' });
-      
+
       y += 20;
       doc.setDrawColor(67, 97, 238);
       doc.setLineWidth(0.5);
@@ -878,11 +878,11 @@
       doc.setTextColor(108, 117, 125);
       doc.text('Trismart Stores · Daily Sales & Tax Report', 20, doc.internal.pageSize.getHeight() - 15);
       doc.text(`Page ${doc.internal.getNumberOfPages()}`, pageWidth - 20, doc.internal.pageSize.getHeight() - 15, { align: 'right' });
-      
+
       const fileSuffix = filterMode === 'month' ? (monthPicker.value || 'all') : (yearPicker.value || 'all');
       doc.save(`Trismart_Daily_Sales_Tax_${fileSuffix}.pdf`);
       toast('PDF generated successfully!', 'success');
-      
+
     } catch (error) {
       console.error('PDF error:', error);
       toast('Error generating PDF: ' + error.message, 'error');
