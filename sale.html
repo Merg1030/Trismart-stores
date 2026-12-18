@@ -646,58 +646,23 @@
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // 🔍 Type-ahead product search
+    // 🔍 Type-ahead product search — now shows all when empty, filters as you type
     // ═══════════════════════════════════════════════════════════════
     function setupProductSearch() {
         const input = document.getElementById('prodSearch');
         const suggest = document.getElementById('prodSuggest');
         if (!input) return;
 
+        // Show full product list when the field receives focus
+        input.addEventListener('focus', () => {
+            showProductSuggestions(input.value.trim().toLowerCase());
+        });
+
         input.addEventListener('input', () => {
             prodSearchIndex = -1;
             const q = input.value.trim().toLowerCase();
             document.getElementById('prodSel').value = '';   // clear selected on typing
-            if (!q) { suggest.style.display = 'none'; suggest.innerHTML = ''; return; }
-
-            const matches = [...inv]
-                .filter(i => i.status !== 'inactive' && i.stock > 0)
-                .filter(i =>
-                    i.name.toLowerCase().includes(q) ||
-                    i.code.toLowerCase().includes(q) ||
-                    (i.category || '').toLowerCase().includes(q)
-                )
-                .sort((a, b) => {
-                    // prioritize startsWith over includes
-                    const aStarts = a.name.toLowerCase().startsWith(q) || a.code.toLowerCase().startsWith(q);
-                    const bStarts = b.name.toLowerCase().startsWith(q) || b.code.toLowerCase().startsWith(q);
-                    if (aStarts && !bStarts) return -1;
-                    if (!aStarts && bStarts) return 1;
-                    return a.name.localeCompare(b.name);
-                })
-                .slice(0, 30);
-
-            if (!matches.length) {
-                suggest.innerHTML = '<div style="padding:8px 10px;color:#6b7490;font-size:.7rem;">No products match</div>';
-                suggest.style.display = 'block';
-                return;
-            }
-
-            suggest.innerHTML = matches.map((i, idx) => `
-                <div class="prod-sug-item" data-idx="${idx}" data-code="${i.code}"
-                     style="padding:6px 10px;cursor:pointer;font-size:.7rem;border-bottom:1px solid #f0f2f8;display:flex;align-items:center;gap:6px;">
-                    ${i.source === 'china' ? '🇨🇳' : '🇿🇲'}
-                    <strong style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${i.name}</strong>
-                    <span class="codechip">${i.code}</span>
-                    <span style="color:#6b7490;font-family:monospace;font-size:.62rem;">K${i.price.toFixed(2)}</span>
-                    <span style="color:#6b7490;font-size:.6rem;">[${i.stock}]</span>
-                </div>
-            `).join('');
-            suggest.style.display = 'block';
-
-            suggest.querySelectorAll('.prod-sug-item').forEach(el => {
-                el.onmouseenter = () => { prodSearchIndex = parseInt(el.dataset.idx); highlightSuggestion(); };
-                el.onmousedown = (ev) => { ev.preventDefault(); selectSuggestion(el.dataset.code); };
-            });
+            showProductSuggestions(q);
         });
 
         input.addEventListener('keydown', (e) => {
@@ -726,9 +691,51 @@
         input.addEventListener('blur', () => {
             setTimeout(() => { suggest.style.display = 'none'; }, 150);
         });
+    }
 
-        input.addEventListener('focus', () => {
-            if (input.value.trim()) input.dispatchEvent(new Event('input'));
+    function showProductSuggestions(q) {
+        const suggest = document.getElementById('prodSuggest');
+        const allActive = [...inv].filter(i => i.status !== 'inactive' && i.stock > 0);
+
+        let matches;
+        if (!q) {
+            // empty query → show ALL in-stock products
+            matches = allActive.sort((a, b) => a.name.localeCompare(b.name));
+        } else {
+            matches = allActive.filter(i =>
+                i.name.toLowerCase().includes(q) ||
+                i.code.toLowerCase().includes(q) ||
+                (i.category || '').toLowerCase().includes(q)
+            ).sort((a, b) => {
+                const aStarts = a.name.toLowerCase().startsWith(q) || a.code.toLowerCase().startsWith(q);
+                const bStarts = b.name.toLowerCase().startsWith(q) || b.code.toLowerCase().startsWith(q);
+                if (aStarts && !bStarts) return -1;
+                if (!aStarts && bStarts) return 1;
+                return a.name.localeCompare(b.name);
+            });
+        }
+
+        if (!matches.length) {
+            suggest.innerHTML = '<div style="padding:8px 10px;color:#6b7490;font-size:.7rem;">No products match</div>';
+            suggest.style.display = 'block';
+            return;
+        }
+
+        suggest.innerHTML = matches.map((i, idx) => `
+            <div class="prod-sug-item" data-idx="${idx}" data-code="${i.code}"
+                 style="padding:6px 10px;cursor:pointer;font-size:.7rem;border-bottom:1px solid #f0f2f8;display:flex;align-items:center;gap:6px;">
+                ${i.source === 'china' ? '🇨🇳' : '🇿🇲'}
+                <strong style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${i.name}</strong>
+                <span class="codechip">${i.code}</span>
+                <span style="color:#6b7490;font-family:monospace;font-size:.62rem;">K${i.price.toFixed(2)}</span>
+                <span style="color:#6b7490;font-size:.6rem;">[${i.stock}]</span>
+            </div>
+        `).join('');
+        suggest.style.display = 'block';
+
+        suggest.querySelectorAll('.prod-sug-item').forEach(el => {
+            el.onmouseenter = () => { prodSearchIndex = parseInt(el.dataset.idx); highlightSuggestion(); };
+            el.onmousedown = (ev) => { ev.preventDefault(); selectSuggestion(el.dataset.code); };
         });
     }
 
@@ -754,7 +761,11 @@
     }
 
     function refreshProductSuggestions() {
-        // No-op placeholder in case we want to refresh later
+        // If the search field currently has focus, refresh the open list
+        const input = document.getElementById('prodSearch');
+        if (document.activeElement === input) {
+            showProductSuggestions(input.value.trim().toLowerCase());
+        }
     }
 
     function setupSalesListener(date) {
