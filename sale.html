@@ -398,7 +398,7 @@
             <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1.5px solid #e2e6ef;padding-bottom:8px;">
                 <div>
                     <div style="font-size:1.1rem;font-weight:900;letter-spacing:-.5px">TRISMART</div>
-                    <div style="font-size:.65rem;color:#6b7490;">+260 771 287 206</div>
+                    <div style="font-size:.62rem;color:#6b7490;line-height:1.5;">John Laing, Chipolopolo Road<br>+260 771 287 206<br>trismart.zm@gmail.com</div>
                 </div>
                 <div style="text-align:right">
                     <div style="font-size:.55rem;text-transform:uppercase;letter-spacing:.08em;color:#6b7490;">Number</div>
@@ -424,8 +424,6 @@
                 </div>
                 <div style="display:flex;justify-content:flex-end;margin-top:4px;">
                     <table style="width:180px;border-collapse:collapse;font-size:.7rem">
-                        <tr><td style="padding:3px 6px;color:#1e40af;font-weight:600">🇿🇲 Local</td><td style="padding:3px 6px;text-align:right;color:#1e40af;font-weight:600" id="mLocalTot">—</td></tr>
-                        <tr><td style="padding:3px 6px;color:#b91c1c;font-weight:600">🇨🇳 China</td><td style="padding:3px 6px;text-align:right;color:#b91c1c;font-weight:600" id="mChinaTot">—</td></tr>
                         <tr><td style="padding:3px 6px;color:#6b7490;">Discount</td><td style="padding:3px 6px;text-align:right;color:#7c3aed;font-weight:600" id="mGrandDisc">—</td></tr>
                         <tr style="border-top:1.5px solid #e2e6ef;"><td style="padding:4px 6px;font-weight:700;font-size:.76rem;">TOTAL</td><td style="padding:4px 6px;text-align:right;font-weight:900;font-size:.8rem;color:#4361ee" id="mGrandTot">—</td></tr>
                     </table>
@@ -487,7 +485,7 @@
     let docType = 'invoice';
     let curInvSales = [];
     let prodSearchIndex = -1;
-    let invCodeCache = {}; // cache invoice codes per sale-set so re-opening gives same code
+    let invCodeCache = {};
 
     function today() { return new Date().toISOString().split('T')[0]; }
 
@@ -510,12 +508,7 @@
         return '<span class="src-flag src-flag-local">🇿🇲</span>';
     }
 
-    // ═══════════════════════════════════════════════════════════════
-    // 🆔 Generate code-style invoice/receipt number
-    // e.g. INV-260523-K7M2  or  RCT-XK9M2P
-    // ═══════════════════════════════════════════════════════════════
     function generateInvCode(arr) {
-        // Deterministic per sale-set so re-opening the same invoice gives same code
         const key = arr.map(s => s.id).sort().join('|');
         if (invCodeCache[key]) return invCodeCache[key];
 
@@ -606,7 +599,6 @@
         document.getElementById('btnInv').classList.toggle('on', t === 'invoice');
         document.getElementById('btnRct').classList.toggle('on', t === 'receipt');
         document.getElementById('mDocTitle').textContent = t === 'invoice' ? '📄 Invoice' : '🧾 Receipt';
-        // Update displayed number prefix
         if (curInvSales.length) {
             const code = generateInvCode(curInvSales);
             document.getElementById('mNum').textContent = (t === 'invoice' ? 'INV-' : 'RCT-') + code;
@@ -1093,7 +1085,6 @@
 
     function openInvModal(arr) {
         curInvSales = arr;
-        // 🆔 Code-based invoice number
         const code = generateInvCode(arr);
         const num = (docType === 'invoice' ? 'INV-' : 'RCT-') + code;
         document.getElementById('mNum').textContent = num;
@@ -1101,17 +1092,13 @@
         document.getElementById('mTime').textContent = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         const tb = document.getElementById('mItemsTb');
         tb.innerHTML = '';
-        let gT = 0, gD = 0, gS = 0, localTotal = 0, chinaTotal = 0;
+        let gT = 0, gD = 0;
         arr.forEach(s => {
             const d = s.discount || 0,
                 total = s.total != null ? s.total : (s.price * s.quantity) - d,
                 sub = s.subtotal != null ? s.subtotal : s.price * s.quantity;
             gT += total;
             gD += d;
-            gS += sub;
-            const liveSrc = getLiveSource(s);
-            if (liveSrc === 'china') chinaTotal += total;
-            else localTotal += total;
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td style="padding:4px 6px;border-bottom:1px solid #f0f2f8;font-size:.7rem">${s.name}</td>
@@ -1123,8 +1110,6 @@
         });
         document.getElementById('mGrandDisc').textContent = gD > 0 ? `K${gD.toFixed(2)}` : '—';
         document.getElementById('mGrandTot').textContent = `K${gT.toFixed(2)}`;
-        document.getElementById('mLocalTot').textContent = localTotal > 0 ? `K${localTotal.toFixed(2)}` : '—';
-        document.getElementById('mChinaTot').textContent = chinaTotal > 0 ? `K${chinaTotal.toFixed(2)}` : '—';
         document.getElementById('custName').value = '';
         document.getElementById('custPhone').value = '';
         document.querySelectorAll('.pay-cb').forEach(cb => cb.checked = false);
@@ -1147,25 +1132,18 @@
         const num = document.getElementById('mNum').textContent;
         const docTitle = docType === 'invoice' ? 'INVOICE' : 'RECEIPT';
 
-        let localTotal = 0, chinaTotal = 0;
-        curInvSales.forEach(s => {
+        const gT = curInvSales.reduce((sum, s) => {
             const total = s.total != null ? s.total : (s.price * s.quantity) - (s.discount || 0);
-            const liveSrc = getLiveSource(s);
-            if (liveSrc === 'china') chinaTotal += total;
-            else localTotal += total;
-        });
-        const gT = localTotal + chinaTotal;
+            return sum + total;
+        }, 0);
         const gD = curInvSales.reduce((sum, s) => sum + (s.discount || 0), 0);
 
         let rows = '';
         curInvSales.forEach(s => {
             const sub = s.subtotal != null ? s.subtotal : s.price * s.quantity;
-            const liveSrc = getLiveSource(s);
-            const srcTxt = liveSrc === 'china' ? 'China' : 'Local';
             rows += `<tr>
                 <td>${s.name}</td>
                 <td>${s.code}</td>
-                <td>${srcTxt}</td>
                 <td style="text-align:center">${s.quantity}</td>
                 <td style="text-align:right">K${Number(s.price).toFixed(2)}</td>
                 <td style="text-align:right">K${Number(sub).toFixed(2)}</td>
@@ -1177,7 +1155,7 @@
                 <div class="inv-hdr">
                     <div>
                         <div class="inv-bname">TRISMART</div>
-                        <div class="inv-binfo">+260 771 287 206<br>${addr ? addr + '<br>' : ''}${currentBranch.name}</div>
+                        <div class="inv-binfo">John Laing, Chipolopolo Road<br>+260 771 287 206<br>trismart.zm@gmail.com${addr ? '<br>' + addr : ''}<br>${currentBranch.name}</div>
                     </div>
                     <div class="inv-meta">
                         <div class="inv-dtype">${docTitle}</div>
@@ -1190,13 +1168,11 @@
                 </div>
                 ${cN || cP ? `<div class="inv-cust"><div class="inv-clabel">Customer</div><div class="inv-cname">${cN || 'Walk-in'}</div><div class="inv-cphone">${cP || ''}</div></div>` : ''}
                 <table class="inv-tbl">
-                    <thead><tr><th>Product</th><th>Code</th><th>Source</th><th style="text-align:center">Qty</th><th style="text-align:right">Price</th><th style="text-align:right">Subtotal</th></tr></thead>
+                    <thead><tr><th>Product</th><th>Code</th><th style="text-align:center">Qty</th><th style="text-align:right">Price</th><th style="text-align:right">Subtotal</th></tr></thead>
                     <tbody>${rows}</tbody>
                     <tfoot>
-                        <tr><td colspan="5" style="text-align:right">Local Subtotal</td><td style="text-align:right">K${localTotal.toFixed(2)}</td></tr>
-                        <tr><td colspan="5" style="text-align:right">China Subtotal</td><td style="text-align:right">K${chinaTotal.toFixed(2)}</td></tr>
-                        ${gD > 0 ? `<tr><td colspan="5" style="text-align:right">Discount</td><td style="text-align:right">-K${gD.toFixed(2)}</td></tr>` : ''}
-                        <tr><td colspan="5" style="text-align:right">TOTAL</td><td style="text-align:right">K${gT.toFixed(2)}</td></tr>
+                        ${gD > 0 ? `<tr><td colspan="4" style="text-align:right">Discount</td><td style="text-align:right">-K${gD.toFixed(2)}</td></tr>` : ''}
+                        <tr><td colspan="4" style="text-align:right">TOTAL</td><td style="text-align:right">K${gT.toFixed(2)}</td></tr>
                     </tfoot>
                 </table>
                 <div class="inv-pay">
